@@ -21,7 +21,7 @@ import prisma from "../../app/db.server.js";
 
 const API_VERSION = "2025-10";
 const MAX_ITEMS = 5;
-const CATALOGS = ["data/catalog/fashion-catalog.json", "data/catalog/tstars/catalog.json"];
+const CATALOGS = ["data/catalog/fashion-catalog.json", "data/catalog/tstars/catalog.json", "data/hm/hm-catalog.json"];
 
 const VN = {
   family: ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Huỳnh", "Phan", "Vũ", "Võ", "Đặng", "Bùi", "Đỗ", "Hồ", "Ngô", "Dương", "Lý"],
@@ -114,6 +114,8 @@ async function main() {
 
   const matches = await prisma.csvProduct.findMany({ where: { shop, shopProductKey: { not: null } }, select: { code: true, shopProductKey: true } });
   const keyByCode = new Map(matches.map((row) => [row.code, row.shopProductKey]));
+  // H&M orders use the shop SKU prefix (HM-<id>) as product code, so no manual match is needed.
+  const keyOf = (code) => keyByCode.get(code) ?? (products.has(code) ? code : undefined);
 
   const logPath = path.join("data", "catalog", `pushed-orders-${shop}.json`);
   const log = fs.existsSync(logPath) ? JSON.parse(fs.readFileSync(logPath, "utf8")) : { customers: {}, orders: {} };
@@ -128,7 +130,7 @@ async function main() {
   const orders = [];
   for (const order of candidates) {
     const lines = JSON.parse(order.lines ?? "[]")
-      .map((line) => ({ ...line, key: keyByCode.get(line.code) }))
+      .map((line) => ({ ...line, key: keyOf(line.code) }))
       .filter((line) => line.key && products.has(line.key) && variantsByHandle.has(products.get(line.key).handle));
     if (lines.length) orders.push({ ...order, lines });
     if (orders.length >= count) break;
@@ -165,7 +167,7 @@ async function main() {
             lastName,
             email: `${ascii(firstName)}.${ascii(lastName)}.${order.customerId}@example.com`,
             tags: [`uci-${order.customerId}`, "csv-demo"],
-            note: `Synthetic demo customer for CSV customer ID ${order.customerId} (UCI Online Retail).`,
+            note: `Synthetic demo customer for CSV customer ID ${order.customerId}.`,
           },
         },
       );
@@ -211,7 +213,7 @@ async function main() {
               amountSet: { shopMoney: { amount: total.toFixed(2), currencyCode: "USD" } },
             }],
             tags: ["csv-demo"],
-            note: `Imported from CSV order ${invoice} (UCI customer ${order.customerId}).`,
+            note: `Imported from CSV order ${invoice} (CSV customer ${order.customerId}).`,
           },
           options: { sendReceipt: false, sendFulfillmentReceipt: false, inventoryBehaviour: "BYPASS" },
         },

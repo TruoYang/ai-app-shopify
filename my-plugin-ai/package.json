@@ -26,7 +26,8 @@
     "docs:diagrams": "node scripts/docs/render-diagrams.mjs",
     "start:prod": "prisma migrate deploy --schema prisma/postgres/schema.prisma && react-router-serve ./build/server/index.js",
     "db:pg-schema": "node scripts/db/make-postgres-schema.mjs",
-    "db:copy-to-postgres": "node --import ./scripts/lib/register-app-imports.mjs scripts/db/copy-to-postgres.mjs"
+    "db:copy-to-postgres": "node --import ./scripts/lib/register-app-imports.mjs scripts/db/copy-to-postgres.mjs",
+    "db:pull-session": "node --import ./scripts/lib/register-app-imports.mjs scripts/db/pull-session.mjs"
   },
   "type": "module",
   "engines": {

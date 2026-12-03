@@ -1,0 +1,1263 @@
+\documentclass[12pt]{article}
+\usepackage[a4paper, left=3.5cm, right=2cm, top=3cm, bottom=3cm]{geometry}
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[vietnamese, english]{babel}
+\usepackage{mathptmx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{indentfirst}
+\usepackage[none]{hyphenat}
+\usepackage{graphicx}
+\usepackage{titlesec}
+\usepackage{adjustbox}
+\usepackage{parskip}
+\usepackage{setspace}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{listings}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{changepage}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\setlength{\emergencystretch}{3em}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    columns=fullflexible,
+    breaklines=true,
+    frame=single,
+    mathescape=false,
+    keywordstyle=\ttfamily,
+    commentstyle=\ttfamily\color{gray},
+    numbers=none,
+    xleftmargin=1em
+}
+
+\renewcommand{\arraystretch}{1.4}
+\setlength{\parindent}{15pt}
+\setstretch{1.2}
+\captionsetup{justification=centering}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\renewcommand{\labelitemiii}{$\circ$}
+\setcounter{secnumdepth}{4}
+\setcounter{tocdepth}{2}
+\numberwithin{figure}{section}
+\numberwithin{table}{section}
+\numberwithin{equation}{section}
+
+% Figure helper: shows the image if it has been uploaded to the project,
+% otherwise a framed placeholder with the expected file name.
+\newcommand{\reportfig}[3]{%
+\begin{figure}[H]
+    \centering
+    \IfFileExists{#1}{\includegraphics[width=#3\textwidth]{#1}}{%
+        \ifcsname tikzfig@#1\endcsname\csname tikzfig@#1\endcsname\else\fbox{\parbox{0.85\textwidth}{\centering\vspace{2.5cm}\textit{Image file:} \texttt{\detokenize{#1}}\vspace{2.5cm}}}\fi}
+    \caption{#2}
+\end{figure}}
+
+% ---- TikZ diagrams (used when the PNG of the same name is not uploaded) ----
+\usetikzlibrary{positioning, arrows.meta, calc}
+\tikzset{
+  box/.style={draw=blue!50!black, rounded corners=3pt, fill=blue!6, align=center, font=\footnotesize, minimum height=1.0cm, text width=2.6cm, inner sep=3pt},
+  dbox/.style={box, fill=orange!12, draw=orange!60!black},
+  gbox/.style={box, fill=green!10, draw=green!40!black},
+  gray box/.style={box, fill=gray!10, draw=gray!60!black},
+  actor/.style={draw, circle, fill=yellow!20, font=\footnotesize\bfseries, minimum size=1.35cm, inner sep=1pt, align=center},
+  arr/.style={-{Stealth[length=2.2mm]}, semithick},
+  darr/.style={arr, dashed},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt}
+}
+\newcommand{\sub}[1]{\\[-1pt]{\scriptsize\color{black!70}#1}}
+\newcommand{\deftikzfig}[2]{\expandafter\def\csname tikzfig@#1\endcsname{#2}}
+
+\deftikzfig{1-architecture.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[actor] (merchant) at (0,0) {Merchant};
+  \node[actor] (shopper) at (0,-3.4) {Shopper};
+  \node[box] (admin) at (3.1,0) {Embedded admin app\sub{React + Polaris}};
+  \node[box] (widget) at (3.1,-3.4) {Storefront widget\sub{theme app extension}};
+  \node[gray box] (bridge) at (6.6,0) {App Bridge\sub{session token}};
+  \node[gray box] (proxy) at (6.6,-3.4) {Shopify App Proxy\sub{signed /apps/ai/*}};
+  \node[gbox, minimum height=2.2cm] (server) at (10.1,-1.7) {\textbf{App server}\sub{Node.js: routes,\\ recommender, training,\\ events, scheduler}};
+  \node[gbox] (py) at (13.6,0.4) {Python worker\sub{FP-Growth, kNN, DEC}};
+  \node[dbox] (db) at (13.6,-1.7) {Database\sub{Prisma: SQLite / Postgres}};
+  \node[gray box] (api) at (13.6,-3.8) {Shopify Admin API\sub{orders, webhooks}};
+  \node[gray box] (fn) at (13.6,-5.8) {Discount Function\sub{WASM at checkout}};
+  \draw[arr] (merchant) -- (admin);
+  \draw[arr] (shopper) -- (widget);
+  \draw[arr] (admin) -- (bridge);
+  \draw[arr] (widget) -- (proxy);
+  \draw[arr] (bridge.east) -| (server.north);
+  \draw[arr] (proxy.east) -| node[lbl, pos=0.25, above=1pt]{recommend, event} (server.south);
+  \draw[arr, <->] (server) -- (db);
+  \draw[arr, <->] (server.north east) -- node[lbl, above, sloped]{JSON} (py.west);
+  \draw[arr, <->] (server.south east) -- node[lbl, below, sloped]{GraphQL} (api.west);
+  \draw[darr] (api) -- node[lbl, right=2pt]{discount config} (fn);
+\end{tikzpicture}
+\end{adjustbox}}
+
+\deftikzfig{2-demo-store-data.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[dbox] (fpi) at (0,0.3) {Fashion Product Images\sub{233 products}};
+  \node[dbox] (tst) at (0,-1.9) {Tstars-VTON\sub{219 Asian-style products}};
+  \node[box] (cat) at (4,-0.8) {Catalog scripts\sub{sizes, prices, metafields}};
+  \node[gbox] (shop) at (8,-0.8) {\textbf{Demo store}\sub{452 products, 1,854 SKUs,\\ 12 collections}};
+  \node[dbox] (uci) at (0,-4.2) {UCI Online Retail\sub{541,909 order lines}};
+  \node[box] (match) at (4,-4.2) {Auto matching\sub{top 452 CSV products\\ to shop products (1-1)}};
+  \node[gbox] (hist) at (8,-4.2) {OrderHistory\sub{CSV orders}};
+  \node[gbox] (orders) at (12,-4.2) {Shopify orders\sub{300 orders, 274 customers,\\ tag csv-demo}};
+  \draw[arr] (fpi.east) -- (cat);
+  \draw[arr] (tst.east) -- (cat);
+  \draw[arr] (cat) -- (shop);
+  \draw[arr] (uci) -- (match);
+  \draw[arr] (match) -- (hist);
+  \draw[arr] (hist) -- (orders);
+  \draw[darr] (shop.south) -- node[lbl, right=3pt]{product keys} (shop.south |- 0,-2.6) -| (match.north);
+\end{tikzpicture}
+\end{adjustbox}}
+
+\deftikzfig{3-csv-import.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[actor] (m) at (0,0) {Merchant};
+  \node[box] (up) at (2.9,0) {Upload CSV file};
+  \node[box] (prev) at (6.3,0) {Detect delimiter,\\ preview 10 rows};
+  \node[box] (role) at (9.7,0) {Guess column roles\sub{EN / VI / Shopify headers}};
+  \node[box] (conf) at (13.1,0) {Merchant confirms\sub{replace or append}};
+  \node[gbox] (stream) at (13.1,-2.6) {Server streams file\sub{group lines, skip returns}};
+  \node[dbox] (save) at (9.7,-2.6) {OrderHistory,\\ CsvProduct};
+  \node[box] (matchp) at (6.3,-2.6) {Matching page\sub{CSV product to shop product}};
+  \node[dbox] (map) at (2.9,-2.6) {shopProductKey\sub{unique, one-to-one}};
+  \node[gbox, text width=2.0cm] (train) at (-0.3,-2.6) {Training uses matched products};
+  \draw[arr] (m) -- (up);
+  \draw[arr] (up) -- (prev);
+  \draw[arr] (prev) -- (role);
+  \draw[arr] (role) -- (conf);
+  \draw[arr] (conf) -- (stream);
+  \draw[arr] (stream) -- (save);
+  \draw[arr] (save) -- (matchp);
+  \draw[arr] (matchp) -- (map);
+  \draw[arr] (map) -- (train);
+\end{tikzpicture}
+\end{adjustbox}}
+
+\deftikzfig{4-training.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[actor] (t) at (0,0.8) {Train\\button};
+  \node[actor, fill=gray!15] (s) at (0,-0.9) {Auto\\retrain};
+  \node[box] (sync) at (3.1,0) {Sync Shopify orders};
+  \node[box] (load) at (6.6,0) {Load orders\sub{date window, skip CSV\\ duplicates, map codes}};
+  \node[box] (keys) at (10.1,0) {SKU to product key\sub{sizes count as one}};
+  \node[gbox] (py) at (13.6,0) {Python worker\sub{chosen strategy}};
+  \node[gbox] (js) at (13.6,-2.8) {JS Apriori\sub{fallback}};
+  \node[box] (cap) at (10.1,-2.8) {Top 50,000 rules\sub{keep merchant rules\\ and edits}};
+  \node[dbox] (db) at (6.6,-2.8) {Save rules\sub{RecommendationRule,\\ one transaction}};
+  \node[box] (disc) at (3.1,-2.8) {Sync discount config,\\ save summary};
+  \draw[arr] (t) -- (sync);
+  \draw[arr] (s) -- (sync);
+  \draw[arr] (sync) -- (load);
+  \draw[arr] (load) -- (keys);
+  \draw[arr] (keys) -- (py);
+  \draw[darr] (py) -- node[lbl, right=2pt]{on error} (js);
+  \draw[arr] (py.south west) -- node[lbl, above, sloped]{rules} (cap.north east);
+  \draw[arr] (js) -- (cap);
+  \draw[arr] (cap) -- (db);
+  \draw[arr] (db) -- (disc);
+\end{tikzpicture}
+\end{adjustbox}}
+
+\deftikzfig{5-recommendation.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[actor] (sh) at (0,0) {Shopper\\cart};
+  \node[box] (cache) at (3.1,0) {Show cached list\sub{sessionStorage}};
+  \node[box] (req) at (6.6,0) {Request suggestions\sub{App Proxy}};
+  \node[gbox] (ab) at (10.1,0) {Verify signature,\\ assign A/B group};
+  \node[box] (comb) at (13.6,0) {1. Combined rules\sub{A + B to C, bonus}};
+  \node[box] (item) at (13.6,-2.6) {2. Per-item rules\sub{quota 5 / 3 / 2 / 1}};
+  \node[box] (fb) at (10.1,-2.6) {3. Fallbacks\sub{category, recent,\\ best sellers}};
+  \node[box] (rank) at (6.6,-2.6) {Rank by priority\sub{drop cart items, dedupe}};
+  \node[box] (keep) at (3.1,-2.6) {Keep 1--2 earlier suggestions};
+  \node[gbox, text width=2.0cm] (show) at (-0.3,-2.6) {Render cards, Add to cart};
+  \draw[arr] (sh) -- (cache);
+  \draw[arr] (cache) -- (req);
+  \draw[arr] (req) -- (ab);
+  \draw[arr] (ab) -- (comb);
+  \draw[arr] (comb) -- (item);
+  \draw[arr] (item) -- (fb);
+  \draw[arr] (fb) -- (rank);
+  \draw[arr] (rank) -- (keep);
+  \draw[arr] (keep) -- (show);
+\end{tikzpicture}
+\end{adjustbox}}
+
+\deftikzfig{6-offline-evaluation.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[dbox] (all) at (0,0) {20,728 orders\sub{sorted by date}};
+  \node[gbox] (tr) at (3.5,1.3) {Train: oldest 80\%\sub{16,431 orders}};
+  \node[box] (te) at (3.5,-1.3) {Test: newest 20\%\sub{4,108 orders}};
+  \node[gbox] (models) at (7,1.3) {Fit 6 models\sub{Popularity, Apriori,\\ FP-Growth, kNN, DEC, Hybrid}};
+  \node[box] (smp) at (7,-1.3) {Sample 1,000\\ test orders};
+  \node[box] (split) at (10.5,-1.3) {Half = cart (max 5),\\ rest = hidden items};
+  \node[box] (top) at (10.5,1.3) {Top-10 list\\ per model};
+  \node[box] (met) at (14,1.3) {HitRate, Precision,\\ Recall, NDCG, MRR};
+  \node[gray box] (seed) at (14,-1.3) {Repeat with 3 seeds,\\ mean $\pm$ std};
+  \draw[arr] (all.east) -- (tr.west);
+  \draw[arr] (all.east) -- (te.west);
+  \draw[arr] (tr) -- (models);
+  \draw[arr] (models) -- (top);
+  \draw[arr] (te) -- (smp);
+  \draw[arr] (smp) -- (split);
+  \draw[arr] (split) -- (top);
+  \draw[arr] (top) -- (met);
+  \draw[arr] (met) -- (seed);
+\end{tikzpicture}
+\end{adjustbox}}
+
+\deftikzfig{7-measurement.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[actor] (v) at (0,0) {Visitor};
+  \node[box] (grp) at (3.1,0) {Assign group\sub{hash of visitor id:\\ AI or control}};
+  \node[box] (wid) at (6.6,0) {Widget events\sub{impression, click, add}};
+  \node[gbox] (ev) at (10.1,0) {Event endpoint\sub{validate, recompute group}};
+  \node[dbox] (db) at (10.1,-2.6) {Event table\sub{RecommendationEvent}};
+  \node[box] (paid) at (6.1,-2.6) {orders/paid webhook\sub{purchase attribution}};
+  \node[gray box] (replay) at (14.1,-2.6) {Replay simulation\sub{held-out orders,\\ simulated = true}};
+  \node[gbox] (ins) at (10.1,-5.0) {Insights page\sub{rates, revenue,\\ z-test, 95\% CI}};
+  \draw[arr] (v) -- (grp);
+  \draw[arr] (grp) -- (wid);
+  \draw[arr] (wid) -- (ev);
+  \draw[arr] (ev) -- (db);
+  \draw[arr] (paid) -- (db);
+  \draw[arr] (replay) -- (db);
+  \draw[arr] (db) -- (ins);
+\end{tikzpicture}
+\end{adjustbox}}
+
+\begin{document}
+
+\begin{titlepage}
+    \begin{center}
+        \vspace*{0.5cm}
+        {\Large \textbf{HANOI UNIVERSITY OF SCIENCE AND TECHNOLOGY}}\\[0.3cm]
+        {\normalsize SCHOOL OF INFORMATION AND COMMUNICATIONS TECHNOLOGY}\\[1cm]
+
+        \IfFileExists{logo_hust.png}{\includegraphics[width=0.6\textwidth]{logo_hust.png}}{\vspace{4cm}}
+
+        \vspace{1cm}
+        {\Large GRADUATION RESEARCH III}\\[0.5cm]
+        {\Large \bfseries Report}\\[0.3cm]
+        {\Huge \bfseries Shopify App for Product \\ \vspace{0.3cm} Bundling and Cross-Selling}\\[2cm]
+
+        \begin{adjustwidth}{1cm}{0cm}
+        \begin{flushleft}
+        \setlength{\tabcolsep}{4pt}
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{>{\bfseries}ll}
+            Instructor: & Doan Phong Tung \\
+            Major: & Information Technology – Global ICT \\
+            Student: & Nguyen Dang Truong Giang \\
+        \end{tabular}
+        \end{flushleft}
+        \end{adjustwidth}
+
+        \vfill
+        {\large Hanoi, December 2026}
+    \end{center}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\renewcommand{\listfigurename}{List of figures}
+\addcontentsline{toc}{section}{\listfigurename}
+\listoffigures
+\renewcommand{\listtablename}{List of tables}
+\addcontentsline{toc}{section}{\listtablename}
+\listoftables
+\newpage
+
+%%%%% Acknowledgements
+\section*{ACKNOWLEDGEMENTS}
+\addcontentsline{toc}{section}{Acknowledgements}
+First and foremost, I would like to express my sincere gratitude to the Board of Management of SOICT - HUST and the lecturers of the School of ICT for the foundational knowledge they have given me throughout my studies.
+
+I am deeply grateful to my supervisor, \textbf{Doan Phong Tung}, for the continued guidance throughout Graduation Research III. The feedback I received pushed this project from a working prototype towards a system that can be evaluated with real metrics: comparing several learning algorithms, measuring them offline on held-out orders, and designing an A/B test for the storefront.
+
+I also thank the authors of the public datasets used in this work (UCI Online Retail, Fashion Product Images and Tstars-VTON), without which a realistic demo store and a fair evaluation would not have been possible.
+
+Despite my efforts, this report may still contain shortcomings due to my limited practical experience. I welcome any comments and suggestions from the lecturers to improve the project further.
+
+Sincerely.
+
+\vspace{2cm}
+\begin{flushright}
+    \begin{tabular}{c}
+        \textit{Hanoi, December 2026}\\
+        \textbf{Giang}\\
+        Nguyen Dang Truong Giang
+    \end{tabular}
+\end{flushright}
+\newpage
+
+%%%%% Abstract
+\section*{ABSTRACT}
+\addcontentsline{toc}{section}{Abstract}
+In Graduation Research II, I built \textbf{my-plugin-ai}, a Shopify embedded application that learns association rules (A $\rightarrow$ B) from a merchant's past orders with an Apriori-style miner and shows product suggestions in the storefront cart. That prototype proved the end-to-end pipeline, but it had clear limits: it was tied to a temporary Cloudflare tunnel URL, it supported only one algorithm, it gave few suggestions for large carts, it could not import order history in arbitrary formats, and there was no way to tell whether the suggestions actually helped sales.
+
+This report presents Graduation Research III, in which the prototype is rebuilt into \textbf{SmartCart RCM}, a recommendation app that is closer to production. The work has four parts. First, a realistic fashion demo store with 452 products, 1,854 variants, 300 orders and 274 customers is generated entirely by scripts from public datasets. Second, the storefront widget is redesigned: it is served through the Shopify App Proxy, recommends per cart item with a quota that depends on cart size, keeps earlier suggestions when the cart changes, renders instantly from a browser cache and never shows an empty state thanks to a chain of fallbacks. Third, a flexible CSV import wizard and a one-to-one product matching page let merchants train on any order history. Fourth, and most importantly, the learning component is moved to a Python worker that implements four new strategies (FP-Growth, item-kNN, Deep Embedded Clustering and a Reciprocal-Rank-Fusion hybrid) next to the original Apriori baseline.
+
+All strategies are evaluated offline with a time-based 80/20 split and a basket-completion protocol on the UCI Online Retail dataset (1,000 carts $\times$ 3 seeds). FP-Growth improves HitRate@10 from 0.745 to 0.782, Precision@10 by 13\% and NDCG@10 by 11\% over the baseline, while widening catalogue coverage from 28\% to 36\%. The app also records impressions, clicks, add-to-cart events and attributed purchases, and runs an A/B test between AI suggestions and a best-seller control. In a replay simulation on 2,000 held-out orders, AI suggestions roughly double the add-to-cart rate (about 28\% vs 13\%, $p<0.0001$), and an A/A check confirms that the measurement pipeline does not create differences on its own. Finally, the admin is bilingual (Vietnamese/English), GDPR webhooks are implemented, and merchants can attach a real checkout discount to a rule through a Shopify Discount Function.
+
+\textbf{Keywords:} recommender system, association rules, FP-Growth, item-kNN, deep embedded clustering, Shopify app, offline evaluation, A/B testing.
+\newpage
+
+%%%%% Preface
+\section*{PREFACE}
+\addcontentsline{toc}{section}{Preface}
+E-commerce keeps growing, and for small and medium merchants the question is no longer only how to attract new visitors but how to sell more to the visitors they already have. Cross-selling through \textbf{product recommendations} is one of the most effective levers for \textbf{Average Order Value (AOV)}. Large retailers build their own recommendation teams; merchants on Shopify usually install a third-party app, and many of those apps either show generic ``best sellers'' or rely on black-box models the merchant cannot inspect or control.
+
+Graduation Research II answered the first half of this problem: it showed that a Shopify app can learn simple, explainable rules from a store's own orders and serve them in the cart. Graduation Research III answers the second half: \textit{which} learning method should be used, \textit{how well} does it work, and \textit{how} can a merchant verify the effect on real sales. To answer these questions honestly, the project needed three things the first version did not have: a realistic store with realistic order history, a reproducible offline evaluation, and an online measurement layer.
+
+\subsection*{SUMMARY OF REPORT CONTENTS}
+The report is organized into five chapters:
+\begin{itemize}
+    \item \textbf{Chapter 1 - Introduction:} recalls the results of Graduation Research II, identifies its limitations and defines the goals and scope of this phase.
+    \item \textbf{Chapter 2 - Theoretical Background:} presents the recommendation problem, association rule mining (Apriori and FP-Growth), neighbourhood-based collaborative filtering, Deep Embedded Clustering, rank fusion, offline ranking metrics and the statistics behind A/B testing.
+    \item \textbf{Chapter 3 - System Analysis and Design:} describes the use cases, the overall architecture, the data model and the design of the main workflows (data import, training, recommendation, measurement and discount).
+    \item \textbf{Chapter 4 - Implementation:} explains how each module was built: the demo store generator, the storefront widget, the CSV import, the Python training worker, the bilingual admin, the privacy webhooks and the deployment setup.
+    \item \textbf{Chapter 5 - Experiments and Evaluation:} reports the offline comparison of the algorithms, the replay A/B test, the A/A validity check and a discussion of limitations, followed by the conclusion and future work.
+\end{itemize}
+\newpage
+
+%%%%% Abbreviations
+\section*{List of Abbreviations}
+\addcontentsline{toc}{section}{List of Abbreviations}
+\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{p{3cm} p{10.5cm}}
+    A/A test & A test in which both groups receive the same treatment, used to check the measurement pipeline \\
+    A/B test & Randomized controlled experiment comparing two variants \\
+    AOV & Average Order Value \\
+    API & Application Programming Interface \\
+    CSV & Comma-Separated Values \\
+    CTR & Click-Through Rate \\
+    DEC & Deep Embedded Clustering \\
+    FP-Growth & Frequent Pattern Growth \\
+    GDPR & General Data Protection Regulation \\
+    GID & Shopify Global ID, e.g. \path{gid://shopify/Product/...} \\
+    kNN & k-Nearest Neighbours \\
+    MRR & Mean Reciprocal Rank \\
+    NDCG & Normalized Discounted Cumulative Gain \\
+    ORM & Object-Relational Mapping \\
+    PPMI & Positive Pointwise Mutual Information \\
+    RRF & Reciprocal Rank Fusion \\
+    SKU & Stock Keeping Unit \\
+    SVD & Singular Value Decomposition \\
+    UI / UX & User Interface / User Experience \\
+    WASM & WebAssembly \\
+\end{longtable}
+
+\section*{Glossary of Terms}
+\addcontentsline{toc}{section}{Glossary of Terms}
+\begin{itemize}
+    \item \textbf{Product key:} the common prefix of all variant SKUs of one product (e.g. \path{AUR-TOP-8558} for \path{AUR-TOP-8558-M}). Rules are learned between product keys so that sizes of one product count as one item.
+    \item \textbf{Rule:} a record ``cart products $\rightarrow$ suggested product'' with confidence, support, source (model or merchant), status, priority and an optional discount.
+    \item \textbf{Strategy:} the training algorithm selected by the merchant (Apriori, FP-Growth, item-kNN, DEC or Hybrid).
+    \item \textbf{Fallback:} a non-personalised suggestion (same category, recent orders, best seller, new arrival) used when no rule matches.
+    \item \textbf{App Proxy:} a Shopify mechanism that forwards requests from the store's own domain (\path{/apps/ai/...}) to the app server and signs them.
+    \item \textbf{Replay:} a simulation in which held-out historical orders are turned into storefront visits to produce A/B data.
+    \item \textbf{Control group:} visitors who only see best sellers during an A/B test.
+\end{itemize}
+\newpage
+\pagenumbering{arabic}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction}
+This chapter places Graduation Research III in context. It summarizes what the first version of the app achieved, analyses the problems that remained, and from these problems derives the goals, scope and method of the current phase.
+
+\subsection{Background and Motivation}
+Product recommendation is one of the oldest and most visible applications of machine learning in e-commerce. Reports from large retailers attribute a significant share of revenue to ``customers who bought this also bought'' style widgets, and even when a recommended item is not bought, its presence increases the chance of an additional purchase. For merchants the value is simple: every extra item added to a cart raises AOV without any extra acquisition cost.
+
+Shopify hosts millions of merchants, most of them small and medium businesses. The platform offers a rich app ecosystem: embedded admin pages, storefront theme extensions, webhooks and the GraphQL Admin API. This makes it possible to deliver a recommendation engine that is specific to each store, learning from that store's own orders instead of applying a generic model. A fashion shop in Hanoi and a gift shop in London have very different co-purchase patterns; a good app should discover them automatically.
+
+In Graduation Research II, this idea was implemented as \textbf{my-plugin-ai}. The merchant clicked ``Train AI model'' in the Shopify admin; the server fetched orders through GraphQL pagination, mined pairs and triples of SKUs with an Apriori-style algorithm, stored the resulting rules in SQLite through Prisma, and a theme app extension showed suggestions in the cart by calling \path{/api/recommend}. The prototype worked end to end on a development store.
+
+\subsection{Limitations of the Previous Version}
+Using the prototype on a more realistic store quickly revealed several problems, grouped below by area.
+
+\textbf{Platform and deployment.}
+\begin{itemize}
+    \item The widget called the backend through a hard-coded Cloudflare tunnel URL. Every time the development server restarted, the URL changed and the widget broke.
+    \item Training deleted all rules, including rules the merchant had created or edited by hand.
+\end{itemize}
+
+\textbf{Recommendation quality and experience.}
+\begin{itemize}
+    \item Rules were learned between variant SKUs, so ``T-shirt size M'' and ``T-shirt size L'' were treated as different products and split the statistics.
+    \item Suggestions were computed from the whole cart only. For carts with three or more items, often no rule matched and the widget was empty.
+    \item Every cart change produced a completely new list, and the widget showed an empty state while waiting for the network.
+    \item The widget only existed on the cart page and had no ``Add to cart'' button.
+\end{itemize}
+
+\textbf{Data.}
+\begin{itemize}
+    \item CSV import expected one fixed file layout, and imported product codes had no link to the shop's own products.
+    \item All orders were used regardless of age, so very old purchasing behaviour weighed as much as recent behaviour.
+    \item The development store had only a handful of products and orders, too few to learn or evaluate anything meaningful.
+\end{itemize}
+
+\textbf{Algorithm and evaluation.}
+\begin{itemize}
+    \item Only one algorithm (Apriori) existed, and its quality had never been measured.
+    \item There was no way to know whether suggestions led to clicks, add-to-cart actions or revenue.
+\end{itemize}
+
+\subsection{Goals of Graduation Research III}
+From these limitations, the goals of this phase are:
+\begin{enumerate}
+    \item \textbf{Realistic environment:} build a demo fashion store with real product images, variants, categories and a realistic order history, reproducible from scripts.
+    \item \textbf{Robust recommendation core:} serve the widget through the App Proxy, learn at product level, recommend per cart item, keep earlier suggestions, render instantly, never show an empty widget, and add widgets on the home and product pages with an ``Add to cart'' button.
+    \item \textbf{Flexible data:} accept any CSV order export through a column-mapping wizard, match CSV products to shop products, and let merchants restrict training to a date window.
+    \item \textbf{Better algorithms with evidence:} implement FP-Growth, item-kNN, Deep Embedded Clustering (DEC, the deep-learning contribution) and a hybrid, and compare them with the Apriori baseline in a reproducible offline evaluation.
+    \item \textbf{Online measurement:} track recommendation events, attribute purchases, and run an A/B test with proper statistics, shown on a merchant dashboard.
+    \item \textbf{Production readiness:} bilingual admin, GDPR webhooks, security hardening, a real checkout discount for bundled rules, and a deployment setup that removes the dependency on the tunnel.
+\end{enumerate}
+
+\subsection{Scope and Method}
+The app serves \textbf{one shop at a time}: each merchant's data is used only for that merchant, and no data is shared between shops. Recommendations are item-to-item (``what goes with what is in the cart''); per-customer personalisation from browsing history is out of scope, although customer identifiers are now stored to prepare for it. Image-similarity recommendation was considered and deliberately postponed.
+
+The work followed seven phases agreed with the supervisor (Table~\ref{tab:phases}). Each phase was split into small steps, and a step was only marked as done after it had been verified, either by automated tests or by checking the rendered result on the store.
+
+\begin{table}[H]
+\centering
+\caption{Development phases of Graduation Research III}
+\label{tab:phases}
+\begin{tabularx}{\textwidth}{c p{3.6cm} L}
+\toprule
+\textbf{Phase} & \textbf{Name} & \textbf{Main content} \\
+\midrule
+1 & Demo store & Catalog builder, product seeding, collections, theme \\
+2 & Core and widget & Merchant rules preserved, product keys, per-item quota, cache, fallbacks, product-page widget, App Proxy \\
+3 & Data & CSV import wizard, product matching page, training date window \\
+4 & Algorithms & Python worker, Apriori / FP-Growth / item-kNN / DEC / Hybrid, offline evaluation, ranking priority, scheduled retraining \\
+5 & Measurement & Event tracking, Insights dashboard, A/B test, replay simulation \\
+6 & Production & VI/EN admin, Discount Function, GDPR webhooks, security, Postgres and deployment \\
+7 & Documentation & System flow diagrams in English and Vietnamese \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Technology Stack}
+Most of the stack from Graduation Research II is kept, with three important additions: a \textbf{Python} machine-learning worker, a \textbf{Shopify Function} for discounts and a \textbf{Postgres} profile for deployment. Table~\ref{tab:stack} summarizes the technologies and their roles.
+
+\begin{table}[H]
+\centering
+\caption{Technology stack of SmartCart RCM}
+\label{tab:stack}
+\begin{tabularx}{\textwidth}{p{3.8cm} L}
+\toprule
+\textbf{Layer} & \textbf{Technology and role} \\
+\midrule
+Platform & Shopify (embedded app, Admin GraphQL API, App Proxy, webhooks, theme app extensions, Functions) \\
+Admin UI & React, React Router, Shopify Polaris, App Bridge; bilingual through a small \path{i18n} module \\
+Backend & Node.js (React Router server), Prisma ORM \\
+Database & SQLite for local development, PostgreSQL for deployment \\
+Machine learning & Python 3.12, NumPy, pandas, scikit-learn, mlxtend (FP-Growth), PyTorch CPU (DEC), matplotlib \\
+Storefront & Theme app extension (Liquid + vanilla JavaScript under 10 KB), Fetch API, Shopify cart events \\
+Discount & Shopify Discount Function in JavaScript compiled to WebAssembly \\
+Tooling & Shopify CLI, Docker, Render blueprint, Mermaid for diagrams, Vitest \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The choice of Python for training deserves a word. The original Apriori ran inside Node.js, which is convenient for small data but has a weak ecosystem for numerical computing and deep learning. Moving training into a separate Python process gives access to mature implementations (mlxtend for FP-Growth, scikit-learn for SVD and k-means, PyTorch for the autoencoder) while keeping all database logic in Node.js. The two sides exchange plain JSON files, so the storefront and the database layer did not need to change when new algorithms were added.
+\newpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Theoretical Background}
+This chapter presents the theory behind the recommendation strategies and the evaluation methods used in the project. It starts with a formal definition of the problem, then describes each family of algorithms, and ends with the metrics and statistical tests used in Chapter 5.
+
+\subsection{The Basket Recommendation Problem}
+Let $I = \{i_1, \dots, i_m\}$ be the set of products of a shop and $D = \{T_1, \dots, T_N\}$ the set of past orders, where each order (transaction) $T \subseteq I$ is the set of distinct products it contains. Given the current cart $C \subseteq I$, the goal is to return an ordered list of $K$ products $R = (r_1, \dots, r_K)$, with $r_j \notin C$, that the shopper is most likely to add.
+
+This is a \textbf{top-K ranking} problem with \textbf{implicit feedback}: the data contain only purchases, never explicit ratings or explicit ``not interested'' signals. Two further characteristics shape the choice of methods:
+\begin{itemize}
+    \item \textbf{Sparsity:} a typical shop has thousands of products, but an order contains only a few, so most product pairs never co-occur.
+    \item \textbf{Complementarity vs similarity:} a good cart suggestion is usually a \textit{complement} (a skirt for a blouse), not a \textit{substitute} (another blouse). Methods that find similar products are not automatically good at finding complementary ones, a point that turns out to be important for DEC.
+\end{itemize}
+
+\subsection{Association Rule Mining}
+\subsubsection{Support, Confidence and Lift}
+An association rule $X \rightarrow Y$ with $X, Y \subseteq I$ and $X \cap Y = \emptyset$ states that orders containing $X$ tend to contain $Y$. Its strength is measured by:
+\begin{align}
+    \text{support}(X) &= \frac{|\{T \in D : X \subseteq T\}|}{N} \\
+    \text{confidence}(X \rightarrow Y) &= \frac{\text{support}(X \cup Y)}{\text{support}(X)} = P(Y \mid X) \\
+    \text{lift}(X \rightarrow Y) &= \frac{\text{confidence}(X \rightarrow Y)}{\text{support}(Y)}
+\end{align}
+Lift above 1 means that $Y$ is bought with $X$ more often than its general popularity would predict. Lift is useful to demote rules whose consequent is simply a best seller, which would otherwise dominate by confidence alone.
+
+In this project, $|Y| = 1$ (one suggested product) and $|X| \in \{1, 2\}$, giving rules of the form ``A $\rightarrow$ C'' and ``A + B $\rightarrow$ C''. Absolute support (the number of orders) is stored in the database because it is easier for merchants to read.
+
+\subsubsection{Apriori}
+Apriori (Agrawal and Srikant, 1994) finds all itemsets whose support exceeds a threshold by exploiting the \textit{downward closure} property: every subset of a frequent itemset is frequent. It proceeds level by level: frequent 1-itemsets generate candidate 2-itemsets, which are counted in a pass over the data, and so on. Rules are then derived from the frequent itemsets.
+
+Apriori is simple and transparent, but the number of candidates grows quickly with long transactions. The baseline used in Graduation Research II therefore skipped orders with more than 15 items, which loses information on large baskets.
+
+\subsubsection{FP-Growth}
+FP-Growth (Han, Pei and Yin, 2000) avoids candidate generation. It first compresses the database into an \textbf{FP-tree}, a prefix tree in which each order is inserted with its items sorted by global frequency, so that orders sharing frequent items share a path. Frequent itemsets are then mined recursively from \textit{conditional pattern bases}: for each item, the paths that end in it form a smaller database from which a conditional FP-tree is built. Only two passes over the data are needed.
+
+Because of this compression, FP-Growth can keep much longer orders (up to 60 items in this project) without exploding in cost. In the implementation, rules are mined with mlxtend's FP-Growth, filtered by minimum support count and confidence, and ranked by a score that combines confidence, support and lift.
+
+\subsection{Neighbourhood-based Collaborative Filtering: Item-kNN}
+Item-based collaborative filtering (Sarwar et al., 2001) represents each product $i$ by its purchase vector $\mathbf{v}_i \in \{0,1\}^N$ over all orders. The similarity between two products is the cosine of their vectors:
+\begin{equation}
+    \text{sim}(i, j) = \frac{\mathbf{v}_i \cdot \mathbf{v}_j}{\|\mathbf{v}_i\| \, \|\mathbf{v}_j\|} = \frac{c_{ij}}{\sqrt{c_i \, c_j}}
+\end{equation}
+where $c_{ij}$ is the number of orders containing both products and $c_i$ the number containing $i$. Only the $k$ most similar neighbours of each product are kept. The score of a candidate $j$ for cart $C$ is the sum of its similarities to the cart items:
+\begin{equation}
+    \text{score}(j \mid C) = \sum_{i \in C} \text{sim}(i, j)
+\end{equation}
+Item-kNN is fast, always answers when at least one cart item has neighbours, and naturally combines evidence from several cart items, which rules with a fixed antecedent cannot do.
+
+\subsection{Deep Embedded Clustering}
+Deep Embedded Clustering (Xie, Girshick and Farhadi, 2016) learns a low-dimensional representation and a clustering at the same time. It was chosen as the deep-learning contribution of the project because it gives every product, including rarely sold ones, a dense embedding and a cluster, which can help with diversity and cold start.
+
+\subsubsection{Product Features}
+Each product is first described by its row in the \textbf{PPMI} (positive pointwise mutual information) co-occurrence matrix:
+\begin{equation}
+    \text{PPMI}(i, j) = \max\left(0, \log \frac{P(i, j)}{P(i)\,P(j)}\right)
+\end{equation}
+PPMI removes the effect of popularity, so that two products are close when they co-occur more than expected. The matrix is reduced to 128 dimensions with truncated SVD.
+
+\subsubsection{Autoencoder Pre-training}
+A fully connected autoencoder (128 $\rightarrow$ 256 $\rightarrow$ 128 $\rightarrow$ 32 and back) is trained to reconstruct these features with a mean-squared error loss. The 32-dimensional bottleneck $\mathbf{z}_i$ is the product embedding.
+
+\subsubsection{Clustering Objective}
+Cluster centres $\boldsymbol{\mu}_j$ are initialised with k-means on the embeddings. DEC then computes a soft assignment of product $i$ to cluster $j$ using a Student's t-distribution:
+\begin{equation}
+    q_{ij} = \frac{(1 + \|\mathbf{z}_i - \boldsymbol{\mu}_j\|^2)^{-1}}{\sum_{j'} (1 + \|\mathbf{z}_i - \boldsymbol{\mu}_{j'}\|^2)^{-1}}
+\end{equation}
+and a sharpened target distribution that emphasises confident assignments:
+\begin{equation}
+    p_{ij} = \frac{q_{ij}^2 / f_j}{\sum_{j'} q_{ij'}^2 / f_{j'}}, \qquad f_j = \sum_i q_{ij}
+\end{equation}
+The encoder and the centres are fine-tuned together by minimising $\mathrm{KL}(P \,\|\, Q) = \sum_i \sum_j p_{ij} \log \frac{p_{ij}}{q_{ij}}$.
+
+\subsubsection{From Clusters to Recommendations}
+For a cart, candidates are taken from the clusters of the cart items and ranked by a mix of embedding similarity and co-purchase count. As discussed in Chapter 5, this works well for ``similar items'' but less well for cart completion, because a cluster gathers substitutes as well as complements.
+
+\subsection{Rank Fusion: Reciprocal Rank Fusion}
+Different recommenders make different mistakes, so combining them can improve robustness. Reciprocal Rank Fusion (Cormack, Clarke and Büttcher, 2009) merges ranked lists without needing comparable scores:
+\begin{equation}
+    \text{RRF}(j) = \sum_{m} \frac{w_m}{k + \text{rank}_m(j)}
+\end{equation}
+where $\text{rank}_m(j)$ is the position of product $j$ in the list of model $m$, $w_m$ its weight and $k$ a constant (60 in the original paper and in this project). The Hybrid strategy fuses FP-Growth, item-kNN and DEC with weights 1, 0.5 and 0.5. The weights were fixed before testing and were not tuned on the test split.
+
+\subsection{Offline Evaluation Metrics}
+Let $H$ be the set of hidden products that the shopper really bought in addition to the cart, and $R_K$ the top-$K$ list. The following metrics are averaged over test carts:
+\begin{align}
+    \text{HitRate@}K &= \mathbb{1}\left[|R_K \cap H| > 0\right] \\
+    \text{Precision@}K &= \frac{|R_K \cap H|}{K}, \qquad \text{Recall@}K = \frac{|R_K \cap H|}{|H|} \\
+    \text{NDCG@}K &= \frac{\sum_{j=1}^{K} \mathbb{1}[r_j \in H] / \log_2(j+1)}{\sum_{j=1}^{\min(K,|H|)} 1/\log_2(j+1)} \\
+    \text{MRR@}K &= \frac{1}{\text{rank of the first hit}} \quad (0 \text{ if no hit})
+\end{align}
+Two system-level metrics complete the picture: \textbf{coverage}, the share of the catalogue that is recommended at least once (a proxy for diversity), and \textbf{answer rate}, the share of carts that receive any recommendation.
+
+To mimic production, the data are split \textbf{by time}: models learn from older orders and are tested on newer ones. A random split would leak future co-purchase patterns into training and overestimate quality.
+
+\subsection{Online Experiments and A/B Testing}
+Offline hits are only a proxy for business value. The reference method for measuring real impact is a randomized controlled experiment (A/B test): visitors are randomly assigned to a treatment group (AI suggestions) or a control group (best sellers), and the groups are compared on a metric such as the add-to-cart rate.
+
+\subsubsection{Two-proportion z-test}
+For conversion rates $\hat{p}_A = x_A / n_A$ and $\hat{p}_B = x_B / n_B$, the pooled proportion is $\hat{p} = (x_A + x_B)/(n_A + n_B)$ and the test statistic is:
+\begin{equation}
+    z = \frac{\hat{p}_A - \hat{p}_B}{\sqrt{\hat{p}(1-\hat{p})\left(\frac{1}{n_A} + \frac{1}{n_B}\right)}}
+\end{equation}
+The two-sided p-value is $2(1 - \Phi(|z|))$. The 95\% confidence interval of the difference uses the unpooled standard error $\sqrt{\hat{p}_A(1-\hat{p}_A)/n_A + \hat{p}_B(1-\hat{p}_B)/n_B}$.
+
+\subsubsection{Sample Size}
+To detect a difference between $p_1$ and $p_2$ with significance $\alpha$ and power $1-\beta$, each group needs approximately:
+\begin{equation}
+    n = \frac{\left(z_{1-\alpha/2} + z_{1-\beta}\right)^2 \left[p_1(1-p_1) + p_2(1-p_2)\right]}{(p_1 - p_2)^2}
+\end{equation}
+With $\alpha = 0.05$ and 80\% power, detecting an improvement from 12\% to 14\% requires about 4,400 visitors per group. This number is shown on the dashboard so that merchants do not stop a test too early.
+
+\subsubsection{A/A Test}
+In an A/A test both groups receive the same treatment. At $\alpha = 0.05$, about 5\% of A/A runs should be ``significant'' by chance. A much higher rate would reveal a bug in assignment, logging or statistics, so the A/A test is a cheap validity check for the whole pipeline.
+
+\subsection{Summary of Chapter 2}
+This chapter defined the basket recommendation problem and introduced the five strategies compared in this work: two rule miners (Apriori and FP-Growth), a neighbourhood method (item-kNN), a deep clustering method (DEC) and a rank-fusion hybrid. It also presented the offline ranking metrics with a time-based split and the statistics of A/B and A/A testing. The next chapter shows how these ideas are organised into a system.
+\newpage
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{System Analysis and Design}
+This chapter turns the goals of Chapter 1 into a system design. It identifies the actors and use cases, presents the overall architecture, describes the data model, and then details the design of each main workflow: data import, training, recommendation, measurement and the bundle discount.
+
+\subsection{Actors and Use Cases}
+The system has three actors:
+\begin{itemize}
+    \item \textbf{Merchant:} the shop owner or staff who uses the embedded admin app inside Shopify Admin.
+    \item \textbf{Shopper:} a visitor of the online store who sees the recommendation widget.
+    \item \textbf{Shopify platform and scheduler:} external triggers, namely webhooks (orders paid, app uninstalled, privacy requests) and the periodic retraining scheduler.
+\end{itemize}
+
+Table~\ref{tab:usecases} lists the use cases. Compared with Graduation Research II, which had five use cases centred on ``train'' and ``recommend'', the system now covers the whole life cycle of a recommendation: data preparation, model choice, rule curation, measurement and monetisation.
+
+\begin{table}[H]
+\centering
+\caption{Use cases of SmartCart RCM}
+\label{tab:usecases}
+\begin{tabularx}{\textwidth}{p{1.3cm} p{2.3cm} L}
+\toprule
+\textbf{ID} & \textbf{Actor} & \textbf{Use case} \\
+\midrule
+UC-01 & Merchant & Install the app and authenticate (OAuth, session token) \\
+UC-02 & Merchant & Import order history from a CSV file with column mapping \\
+UC-03 & Merchant & Match CSV products to shop products (one to one) \\
+UC-04 & Merchant & Configure training: algorithm, ranking priority, date window, schedule \\
+UC-05 & Merchant & Train the model and view the training summary \\
+UC-06 & Merchant & Browse, filter, edit, disable, delete and add rules \\
+UC-07 & Merchant & Set a bundle discount on a rule \\
+UC-08 & Merchant & View Insights; start or stop an A/B test; run a replay simulation \\
+UC-09 & Merchant & Switch admin language (auto / English / Vietnamese) \\
+UC-10 & Shopper & See recommendations on the home, product and cart pages \\
+UC-11 & Shopper & Add one suggestion or the whole ``Complete the look'' set to the cart \\
+UC-12 & Shopper & Receive the bundle discount at checkout \\
+UC-13 & Platform & Record paid orders and attribute widget revenue \\
+UC-14 & Platform & Handle GDPR requests and shop uninstall \\
+UC-15 & Scheduler & Retrain weekly or monthly \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{UC-02: Import Order History from CSV}
+\begin{itemize}
+    \item \textbf{Precondition:} the merchant is authenticated in the admin app.
+    \item \textbf{Main flow:} (1) the merchant uploads a CSV file on the Data page; (2) the browser detects the delimiter and shows the first ten rows; (3) the app guesses a role for each column (order ID, product code, name, quantity, date, price, customer, ignore) from the header text; (4) the merchant corrects the roles if needed and chooses ``replace'' or ``append''; (5) the server streams the whole file, groups lines into orders and stores them; (6) the app shows the number of orders and products imported.
+    \item \textbf{Alternative flows:} if no column is mapped to order ID or product code, the import button stays disabled; cancelled lines (invoice starting with ``C'') and non-positive quantities are skipped.
+    \item \textbf{Postcondition:} orders are saved with source \path{csv_import}, and every CSV product appears on the matching page.
+\end{itemize}
+
+\subsubsection{UC-05: Train the Model}
+\begin{itemize}
+    \item \textbf{Trigger:} the merchant clicks ``Train'' on the home page, or the scheduler finds that a weekly or monthly run is due.
+    \item \textbf{Main flow:} (1) recent Shopify orders are synchronised; (2) orders inside the date window are loaded, CSV duplicates of Shopify orders are skipped and CSV codes are mapped to shop products; (3) the selected strategy runs in the Python worker; (4) at most 50,000 rules are saved, replacing only model rules; (5) a summary (orders used, rules, time) is stored and displayed.
+    \item \textbf{Alternative flow:} if Python is missing or fails, the built-in JavaScript Apriori is used, so training always finishes.
+\end{itemize}
+
+\subsubsection{UC-10 and UC-11: See and Add Recommendations}
+\begin{itemize}
+    \item \textbf{Main flow:} (1) the widget renders the last cached result for the current cart immediately; (2) it requests fresh suggestions through the App Proxy; (3) the server returns up to $K$ products with a reason for each; (4) the widget replaces the list when the response arrives; (5) the shopper clicks ``Add to cart'' on a card or ``Add all'' on the ``Complete the look'' bar; (6) the theme's cart drawer updates.
+    \item \textbf{Postcondition:} impression, click and add-to-cart events are logged with an anonymous visitor ID.
+\end{itemize}
+
+\subsection{Overall Architecture}
+Figure~\ref{fig:arch} shows the architecture. The system has four runtime parts: the \textbf{embedded admin app} (React pages served by the Node.js server inside Shopify Admin), the \textbf{storefront widget} (a theme app extension running in the shopper's browser), the \textbf{app server} (routes, recommendation engine, training service, event collector), and the \textbf{Python training worker}. A fifth component, the \textbf{Discount Function}, runs on Shopify's own infrastructure at checkout.
+
+\reportfig{1-architecture.png}{System architecture of SmartCart RCM\label{fig:arch}}{0.95}
+
+Three design decisions are central:
+\begin{enumerate}
+    \item \textbf{App Proxy instead of a tunnel URL.} The widget calls \path{/apps/ai/recommend} on the shop's own domain. Shopify forwards the request to the app and adds an HMAC signature. The widget no longer needs to know the server address, CORS is not needed, and the server can verify that requests really come from the shop.
+    \item \textbf{Same rule format for every algorithm.} Whatever strategy is chosen, the output is a list of rules \texttt{\{cart, suggest, confidence, support, score\}}. The storefront engine, the Rules page and the discount sync work with any algorithm without change.
+    \item \textbf{Node.js owns the database, Python owns the mathematics.} Node exports training orders to a JSON file and spawns \path{ml/train.py}; Python writes rules to another JSON file. Neither side needs the other's libraries, and a failure in Python cannot corrupt the database.
+\end{enumerate}
+
+\subsection{Database Design}
+The database has seven tables (Figure~\ref{fig:erd} describes them in text form; Table~\ref{tab:tables} gives an overview). All tables except \texttt{Session} carry a \texttt{shop} column, and every query filters by it, which enforces the one-shop-at-a-time scope.
+
+\begin{table}[H]
+\centering
+\caption{Database tables}
+\label{tab:tables}
+\begin{tabularx}{\textwidth}{p{3.7cm} L}
+\toprule
+\textbf{Table} & \textbf{Content} \\
+\midrule
+\path{Session} & Shopify installation and access token (from the Shopify template) \\
+\path{OrderHistory} & One row per order: product keys, source (\path{csv_import} / \path{shopify}), date, customer ID, lines with quantity and price, link to the CSV order it was recreated from \\
+\path{CsvImport} & Log of each import with its column mapping \\
+\path{CsvProduct} & Each CSV product code with name, order count and the matched shop product key (unique per shop on both sides, enforcing one-to-one matching) \\
+\path{RecommendationRule} & Learned or manual rules: cart products, cart size, suggested product, confidence, support, source, status, priority, discount percent \\
+\path{ShopSettings} & Training window, strategy, ranking priority, schedule, last training summary, A/B settings, replay summary, admin language \\
+\path{RecommendationEvent} & Impressions, clicks, add-to-cart and purchases with visitor ID, group, placement, reason, values and a \path{simulated} flag \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The key table, \texttt{RecommendationRule}, is defined in Prisma as follows:
+
+\begin{lstlisting}
+model RecommendationRule {
+  id              Int      @id @default(autoincrement())
+  shop            String
+  cartProducts    String   // JSON array of product keys
+  cartSize        Int      // 1 or 2
+  suggestProduct  String
+  confidence      Float
+  support         Int      // number of orders
+  source          String   @default("model")   // model | merchant
+  status          String   @default("active")  // active | disabled
+  priority        Int      @default(0)
+  discountPercent Float?
+  updatedAt       DateTime @updatedAt
+  @@index([shop, status, cartSize])
+}
+\end{lstlisting}
+
+The \texttt{source} column is what allows training to preserve the merchant's work: retraining deletes and reinserts only rows with \path{source = "model"}, inside one transaction. Before deletion, the merchant's edits on model rules (disabled status, priority, discount) are read, and they are re-applied to the new rules with the same antecedent and consequent.
+
+\begin{figure}[H]
+\centering
+\fbox{\parbox{0.9\textwidth}{\small
+\textbf{OrderHistory} (shop, orderId, productIds, source, orderDate, customerId, lines, csvOrderId)\\
+\hspace*{1em}$\downarrow$ \textit{CSV codes mapped through} \textbf{CsvProduct} (shop, code, name, orderCount, shopProductKey)\\
+\hspace*{1em}$\downarrow$ \textit{training with settings from} \textbf{ShopSettings} (shop, strategy, rankBy, window, schedule, A/B)\\
+\textbf{RecommendationRule} (shop, cartProducts, suggestProduct, confidence, support, source, status, priority, discountPercent)\\
+\hspace*{1em}$\downarrow$ \textit{served to the widget, which logs}\\
+\textbf{RecommendationEvent} (shop, type, visitorId, variant, productKey, reason, value, recValue, simulated)}}
+\caption{Logical relations between the main tables\label{fig:erd}}
+\end{figure}
+
+\subsection{Design of the Data Workflow}
+\reportfig{3-csv-import.png}{CSV import and product matching flow\label{fig:csv}}{0.9}
+
+Merchants rarely have order history in a single standard format: exports from Shopify, from other platforms, from spreadsheets kept by hand and from public datasets all differ. The import is therefore designed as a \textbf{two-stage process} (Figure~\ref{fig:csv}).
+
+\textbf{Stage 1: column mapping.} The browser reads the beginning of the file to detect the delimiter (comma, semicolon, tab) and show a preview. A role is guessed for each column from a dictionary of English, Vietnamese and Shopify-export header names (``InvoiceNo'', ``Mã đơn'', ``Name''…). The date format is detected from sample values. The merchant only confirms.
+
+\textbf{Stage 2: product matching.} A CSV product code is meaningless to the shop unless it is linked to a shop product. A separate, low-traffic page lists CSV products by order count and lets the merchant choose exactly one shop product for each. Training uses only matched products; unmatched codes are dropped. This one-to-one constraint is enforced in the database by two unique indexes.
+
+\textbf{Training window.} The merchant can use all orders, the last $N$ months, or a fixed date range. This prevents old behaviour (for example from several years ago) from dominating current trends.
+
+\textbf{Duplicates.} When an order exists both in the CSV and on Shopify (as in the demo store, where 300 CSV orders were recreated on Shopify), the Shopify copy keeps a reference to its CSV order in \texttt{csvOrderId}, and training skips the CSV duplicate.
+
+\subsection{Design of the Training Workflow}
+\reportfig{4-training.png}{Training workflow\label{fig:train}}{0.9}
+
+Figure~\ref{fig:train} shows the training workflow. Its design follows three principles:
+\begin{itemize}
+    \item \textbf{Product-level learning.} Before mining, every SKU is converted to its product key, the longest common prefix of the variant SKUs of a product. Without this step, the statistics of one product would be split across sizes and colours.
+    \item \textbf{Pluggable strategies with a safe fallback.} The strategy is a setting. Python strategies are run in a child process with a timeout; any error falls back to the JavaScript Apriori.
+    \item \textbf{Bounded output.} At most 50,000 rules are kept, ranked by score. This keeps queries fast and the database small, and it bounds the size of the discount configuration.
+\end{itemize}
+
+\textbf{Ranking priority.} Merchants have different goals. A store with high margins on accessories may prefer suggestions that sell many units, another may prefer revenue. The merchant chooses between \textit{balanced}, \textit{revenue}, \textit{quantity} and \textit{interaction}. The choice adds a bonus to the score of each candidate at recommendation time, computed from historical revenue, units sold, or widget click and add-to-cart counts respectively.
+
+\textbf{Scheduled retraining.} A lightweight scheduler checks every hour whether a shop's weekly or monthly retraining is due. Daily retraining was deliberately excluded: co-purchase patterns do not change that fast, and training with FP-Growth takes about 30 seconds.
+
+\subsection{Design of the Recommendation Workflow}
+\reportfig{5-recommendation.png}{Recommendation workflow\label{fig:rec}}{0.9}
+
+The recommendation engine (Figure~\ref{fig:rec}) builds the list in priority order:
+\begin{enumerate}
+    \item \textbf{Combined rules} (A + B $\rightarrow$ C) whose antecedent is fully in the cart. They are the most specific evidence and receive a bonus.
+    \item \textbf{Per-item rules.} For each cart item, its own rules A $\rightarrow$ C are taken with a quota that depends on cart size (Table~\ref{tab:quota}). This guarantees that every item contributes and that large carts still get suggestions.
+    \item \textbf{Fallbacks}, so the widget is never empty: products of the same category, products from the most recent orders, best sellers, and new arrivals.
+\end{enumerate}
+Products already in the cart (at product-key level) are removed, duplicates are merged, and the total is capped. Each returned product carries a \textit{reason} (rule, same category, recent orders, best seller, new arrival), which the widget shows as a small label and which the event log uses for per-reason statistics.
+
+\begin{table}[H]
+\centering
+\caption{Per-item suggestion quota by cart size}
+\label{tab:quota}
+\begin{tabular}{cc}
+\toprule
+\textbf{Items in cart} & \textbf{Suggestions per item} \\
+\midrule
+1 & 5 \\
+2 & 3 \\
+3--4 & 2 \\
+5 or more & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Stable lists.} When the cart changes, a completely new list is confusing. If cart \{A\} produced suggestion B and the shopper then adds C, the new list shows D (for C) \textit{and} keeps B, unless B has been added. The widget keeps one or two earlier suggestions in this way.
+
+\textbf{Instant rendering.} The widget stores results per cart signature in \texttt{sessionStorage}. When a page loads, it renders the cached list at once and refreshes in the background; the list is only replaced when new results arrive. The shopper never sees a loading placeholder.
+
+\subsection{Design of the Measurement Workflow}
+\reportfig{7-measurement.png}{Measurement and A/B test workflow\label{fig:measure}}{0.9}
+
+The measurement design (Figure~\ref{fig:measure}) must answer two questions: ``how much is sold through the widget?'' and ``how much more is sold \textit{because of} the AI?''. These require two different numbers.
+
+\textbf{Events.} The widget sends four event types to \path{/apps/ai/event} through the App Proxy (Table~\ref{tab:events}). Each browser receives a random anonymous visitor ID stored in \texttt{localStorage}; no personal data are collected.
+
+\begin{table}[H]
+\centering
+\caption{Recommendation events}
+\label{tab:events}
+\begin{tabularx}{\textwidth}{p{2.8cm} L}
+\toprule
+\textbf{Event} & \textbf{When it is recorded} \\
+\midrule
+impression & The widget is at least 30\% visible; once per distinct list per page view \\
+click & The shopper opens a suggested product \\
+add\_to\_cart & The shopper adds a suggestion (``Add to cart'' or ``Add all'') \\
+purchase & An order is paid and comes from a widget visitor or contains a line added from the widget \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Attribution.} The widget writes the visitor ID into the cart attribute \path{_smartcart_visitor}. A line added with the widget's button carries the hidden property \path{_smartcart_rcm}; products clicked in the last 24 hours are listed in the cart attribute \path{_smartcart_clicked}. When the \path{orders/paid} webhook arrives, the server reads both and computes the \textbf{revenue from suggestions}, similar to an affiliate last-click model.
+
+\textbf{A/B assignment.} The group of a visitor is $\text{hash}(\text{visitorId} + \text{experimentStart}) \bmod 100$ compared with the control share (10--50\%, chosen by the merchant). The group is computed on the server, so the shopper cannot choose it, and a visitor stays in the same group on every visit. The \textbf{revenue added by the app} is the difference in revenue per visitor between the AI and control groups multiplied by the number of AI visitors, with a 95\% interval.
+
+\textbf{Replay.} Because the demo store has no real traffic, a replay simulation turns held-out orders into visits that go through exactly the same recommendation code, so that the dashboard and statistics can be exercised and evaluated. Its design is detailed in Chapter 5.
+
+\subsection{Design of the Bundle Discount}
+A natural extension of ``bought together'' is ``cheaper together''. The merchant can set a discount percent on a rule, for example ``buy blouse A, get skirt C at 10\% off''. The discount must be applied by Shopify itself at checkout, not merely displayed by the widget.
+
+The design uses a \textbf{Shopify Discount Function}: a small program, compiled to WebAssembly, that Shopify runs on its own servers whenever a cart is evaluated. The app creates one automatic discount, ``SmartCart bundle discount'', and stores the list of discounted rules in a metafield of that discount. The function reads the cart lines and the metafield, and for every rule whose antecedent products and suggested product are all in the cart, it discounts the suggested product. If several rules discount the same product, the highest percent wins, capped at 90\%. Because the function never calls the app server, checkout speed does not depend on the app.
+
+The metafield is resynchronised after every rule change and after every training run. Its size is capped at about 9.5 KB, within Shopify's limit for function configuration.
+
+\subsection{Security and Privacy Design}
+\begin{itemize}
+    \item \textbf{Admin requests} are authenticated with Shopify session tokens through App Bridge; the training endpoint no longer accepts unauthenticated calls.
+    \item \textbf{Storefront requests} go through the App Proxy and are verified by Shopify's HMAC signature.
+    \item \textbf{The legacy public test endpoint} \path{/api/recommend} is disabled when \path{NODE_ENV=production}, and two unused routes were removed.
+    \item \textbf{Event validation:} event payloads are validated, and the A/B group is recomputed on the server instead of trusting the client.
+    \item \textbf{GDPR:} the three mandatory compliance webhooks are handled: \path{customers/data_request} reports stored data, \path{customers/redact} unlinks a customer from orders, and \path{shop/redact} deletes all data of a shop 48 hours after uninstall.
+    \item \textbf{Secrets:} the SQLite file (which contains the access token) and \path{.env} are never committed.
+\end{itemize}
+
+\subsection{Summary of Chapter 3}
+This chapter presented the use cases, the four-part architecture with the App Proxy at its centre, the seven-table data model, and the design of each workflow. A common rule format decouples algorithms from the storefront; product keys, quotas, stable lists and fallbacks make the widget useful for any cart; and the measurement design separates ``revenue through the widget'' from ``revenue caused by the AI''.
+\newpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Implementation}
+This chapter describes how the design was implemented. It covers the project structure, the demo store generator, the storefront widget, the data import, the Python training worker, the admin pages, internationalisation, the Discount Function and the deployment setup.
+
+\subsection{Project Structure}
+Table~\ref{tab:files} lists the main modules of the repository and their responsibilities.
+
+\begin{table}[H]
+\centering
+\caption{Main modules and their responsibilities}
+\label{tab:files}
+\begin{tabularx}{\textwidth}{p{5.2cm} L}
+\toprule
+\textbf{Module} & \textbf{Responsibility} \\
+\midrule
+\path{app/recommendations.server.js} & \path{recommendForCart()}: combined rules, per-item quota, fallbacks, ranking bonus \\
+\path{app/catalog.server.js} & Shop catalog cached for 10 minutes; product keys from variant SKUs \\
+\path{app/training.server.js} & \path{runTraining()}: sync orders, choose strategy, cap rules, keep merchant edits \\
+\path{app/training-data.server.js} & Date window, CSV-to-shop mapping, duplicate removal \\
+\path{app/python-trainer.server.js} & Spawns \path{ml/train.py} and reads its output \\
+\path{app/ai-logic.js} & JavaScript Apriori used as fallback \\
+\path{app/scheduler.server.js} & Hourly check for weekly or monthly retraining \\
+\path{app/csv-import.server.js} & Streaming CSV import \\
+\path{app/events.server.js}, \path{insights.server.js} & Event validation, attribution, dashboard aggregation \\
+\path{app/ab-stats.js}, \path{replay.server.js} & z-test, intervals, sample size, visitor split; replay simulation \\
+\path{app/discount.server.js} & Synchronises discounted rules to the function metafield \\
+\path{app/i18n.js} & Admin translations \\
+\path{ml/} & Python: data loader, recommenders, DEC, evaluation, training entry point \\
+\path{widget-src/}, \path{extensions/ai-widget/} & Widget source and built theme app extension \\
+\path{extensions/smartcart-discount/} & Discount Function and its tests \\
+\path{scripts/catalog/}, \path{scripts/demo/} & Demo store and demo order generators \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Demo Fashion Store}
+\reportfig{2-demo-store-data.png}{Data sources of the demo store\label{fig:demo}}{0.9}
+
+A recommender cannot be evaluated on a store with ten products. A new development store, \path{my-favsion.myshopify.com}, was therefore built entirely by scripts (Figure~\ref{fig:demo}), so that it can be recreated from scratch at any time.
+
+\textbf{Catalog.} The catalog contains \textbf{452 products and 1,854 SKUs} with real images:
+\begin{itemize}
+    \item 233 fashion products from the Fashion Product Images dataset (Kaggle);
+    \item 219 Asian-style products (tops, coats, trousers, skirts, dresses, cheongsam, shoes, bags, hats) from the Tstars-VTON dataset of Taobao/Tmall, used under its CC BY-NC-ND licence with attribution and without modifying the images.
+\end{itemize}
+Each product has sizes, a price, an optional compare-at price, a structured description (specifications, size chart, styling tips, delivery) and nine attribute metafields. Twelve automatic collections (Women, Men, Asia Edit, Tops, Shoes, Sale…) and a navigation menu were created. The Horizon theme was configured with widgets on the home, product and cart pages, 3:4 product images so that names and prices align, and a ``View cart'' button in the cart drawer.
+
+\textbf{Order history.} The co-purchase structure comes from the \textbf{UCI Online Retail} dataset (541,909 order lines from a UK gift retailer, December 2010 -- December 2011). Its 452 best-selling products were matched automatically to the 452 shop products. The matching keeps items that are frequently bought together within the same gender and assigns them to complementary departments, so that the resulting rules make sense in a fashion store. The basket structure is therefore real, while the products are the shop's own. This is stated clearly as a limitation of the study.
+
+\textbf{Shopify orders and customers.} 300 of these orders were recreated as real Shopify orders with \textbf{274 customers}. Each CSV customer became a Shopify customer tagged \path{uci-<id>}, with a synthetic name (about half Vietnamese, half foreign) and an \path{example.com} email. Orders keep their original date, are marked as paid, are tagged \path{csv-demo} and send no emails. The dev store limits order creation to about five per minute, so the script paces its requests.
+
+\subsection{Storefront Widget}
+The widget is a theme app extension written in vanilla JavaScript. Shopify limits app-block scripts to 10 KB, so the source in \path{widget-src/} is bundled and minified by \path{npm run build:widget}. The block exposes settings to the theme editor: heading, maximum products, card size, size switch and ``Add to cart'' button.
+
+\textbf{Request cycle.} On load, the widget reads the cart with \path{/cart.js}, computes a cart signature, renders from the cache if present, and calls:
+\begin{lstlisting}
+GET /apps/ai/recommend?skus=AUR-TOP-8558-M,AUR-BTM-16921-L
+    &placement=cart&visitor=<anonymous id>
+\end{lstlisting}
+The App Proxy forwards the request with Shopify's signature; the server verifies it, assigns the A/B group, calls \texttt{recommendForCart()} and returns products with their reason. The widget listens to the theme's cart events, so adding a product in the drawer refreshes the suggestions without reloading the page.
+
+\textbf{Interface.} Product cards follow Horizon's style: image, title, price, a red sale price with a discount badge (e.g. $-25\%$) when a compare-at price exists, and a reason label (``Best seller'', ``Trending'', ``New in'', ``Similar style'') on fallback suggestions. A ``Complete the look'' bar adds the first three suggestions in one click. The shopper can switch card size (large, medium, small). When a rule has a discount, the card shows ``$-10\%$ when bought together''. When the store is displayed in Vietnamese, all widget text switches to Vietnamese through the extension's locale files.
+
+\textbf{Add to cart.} Adding uses Shopify's \path{/cart/add.js} with the hidden line property \path{_smartcart_rcm}, then dispatches the theme's standard cart-update event so that the drawer and counter update.
+
+\subsection{CSV Import and Product Matching}
+The import reads the file as a stream with the chosen column mapping, so memory use stays constant. Lines are grouped into orders by order ID; cancelled lines and non-positive quantities are skipped; fee codes such as \texttt{POST} or \texttt{BANK CHARGES} are ignored. Each order is saved with its customer and its lines (code, quantity, unit price), which also prepares future per-customer recommendations and revenue statistics. Product codes are counted into \texttt{CsvProduct}.
+
+On the UCI file, \textbf{541,909 lines are turned into 20,728 orders in about 4 seconds}. The matching page lists CSV products by order count with search and a matched/unmatched filter; a product picker restricted to unmatched shop products enforces the one-to-one rule.
+
+\subsection{Python Training Worker}
+\textbf{Interface.} Node writes the training orders (product keys and dates, after window and mapping) to a temporary JSON file and runs:
+\begin{lstlisting}
+python ml/train.py --input orders.json --output rules.json \
+       --strategy fpgrowth --max-rules 50000
+\end{lstlisting}
+The interpreter is taken from the \path{ML_PYTHON} environment variable or the project virtualenv \path{ml/.venv}. The process has a timeout; on any error, Node logs it and runs the JavaScript Apriori instead.
+
+\textbf{Common interface.} Every recommender in \path{ml/recommenders.py} implements \texttt{fit(orders)}, \texttt{recommend(cart, k)} and \path{to_rules(per_item)}. The last method converts any model into the common rule format: for rule miners it returns the mined rules; for item-kNN and DEC it returns, for each product, its top neighbours as rules ``A $\rightarrow$ C'' with the normalised score as confidence. The same classes are used by the evaluation script, so the offline results describe exactly the code that runs in the app.
+
+\textbf{Algorithm parameters.} Table~\ref{tab:params} summarises the main parameters. They come from defaults or the literature and were not tuned on the test split.
+
+\begin{table}[H]
+\centering
+\caption{Main parameters of each strategy}
+\label{tab:params}
+\begin{tabularx}{\textwidth}{p{2.6cm} L}
+\toprule
+\textbf{Strategy} & \textbf{Parameters} \\
+\midrule
+Apriori & min support 3 orders, min confidence 0.1, orders of 2--15 items, rules A$\rightarrow$B and A+B$\rightarrow$C \\
+FP-Growth & min support 5 orders, min confidence 0.1, max itemset length 3, orders up to 60 items, lift in the score \\
+Item-kNN & 50 neighbours, min co-occurrence 2, cosine similarity \\
+DEC & PPMI + SVD 128, autoencoder 256-128-32, 150 pre-training epochs, k-means initialisation, KL fine-tuning \\
+Hybrid & RRF of FP-Growth, item-kNN, DEC with weights 1 / 0.5 / 0.5, $k = 60$, depth 50 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Score used by rule miners.} To keep the ranking consistent with the original app, rules are scored by a function of confidence, support and antecedent size, and FP-Growth additionally multiplies by a bounded lift factor. Combined rules (antecedent size 2) receive a bonus because they are more specific.
+
+\subsection{Admin Application}
+The admin has five pages built with Polaris:
+\begin{itemize}
+    \item \textbf{Home (Recommendations):} the Train button, last training summary (orders used, rules, strategy, time) and the language selector.
+    \item \textbf{Rules:} each rule is displayed as ``cart product cards $\rightarrow$ suggested product card'' with image, name, SKU and price; clicking a card opens the product. Filters cover rule type (1$\rightarrow$1, 2$\rightarrow$1), category combination, gender, source and status, applied together with an \textit{Execute} button. Rules can be sorted by priority, confidence or support; merchants can edit priority and discount, disable, delete or add rules manually. This replaces the old ``Choose rules'' pop-up.
+    \item \textbf{Data:} CSV import, link to the matching page, and the Training card (strategy, ranking priority, schedule, date window).
+    \item \textbf{Match products:} the one-to-one matching page.
+    \item \textbf{Insights:} click rate, add-to-cart rate, revenue from suggestions and revenue added by the app per group; A/B result with 95\% interval and required sample size; statistics per suggestion reason; most-added products; controls to start or stop the A/B test, set the control share, run a replay, run an A/A check and delete simulated data.
+\end{itemize}
+
+\subsection{Internationalisation}
+The admin is fully bilingual. English text is used as the key: each page defines a small dictionary \texttt{const VI = \{...\}} and wraps visible strings with \texttt{t()} from \texttt{useT(VI)}. The language setting is \textit{auto}, \textit{en} or \textit{vi}; \textit{auto} follows the \texttt{locale} parameter that Shopify Admin passes to embedded apps. Polaris components (pagination, buttons) receive the matching translation file. Numbers and dates are formatted with a fixed locale on both server and client to avoid React hydration mismatches.
+
+\subsection{Discount Function Implementation}
+The function targets \path{cart.lines.discounts.generate.run}. Its input query requests the cart lines (merchandise product ID, quantity) and the discount's metafield \path{$app:smartcart/discount-rules}. The configuration is a compact list of rules, each with the product IDs of the antecedent, the suggested product ID and the percent. The function builds the set of product IDs in the cart, keeps rules whose products are all present, takes the best percent per suggested product, and returns one product discount candidate per discounted line.
+
+On the app side, \texttt{syncDiscounts()} creates the automatic discount on first use (requiring the \path{read_discounts} and \path{write_discounts} scopes), converts product keys to Shopify product GIDs and writes the metafield. The function is covered by \textbf{seven test cases} with Shopify's official function test runner (Vitest): no rule, partial match, full match, combined rule, overlapping rules (best percent), cap at 90\% and empty configuration. All tests pass.
+
+\subsection{Deployment Setup}
+To remove the dependency on the development tunnel, the app was prepared for deployment on Render:
+\begin{itemize}
+    \item a \texttt{Dockerfile} that builds the Node app, installs a light Python environment (without PyTorch) and runs database migrations on start;
+    \item a \path{render.yaml} blueprint that creates the web service and a PostgreSQL database;
+    \item a PostgreSQL copy of the Prisma schema and migrations generated from the SQLite schema, so local development keeps SQLite;
+    \item a script that copies one shop's data (sessions, settings, CSV data, orders, 50,000 rules, replay data; about 80,000 rows) from SQLite to Postgres.
+\end{itemize}
+On the free plan, the server sleeps after 15 minutes of inactivity and has little memory, so DEC and Hybrid fall back to Apriori on the server; the recommended practice is to train locally and copy the rules.
+
+\subsection{User Interface and Deployment Screenshots}
+This subsection shows the running system: the storefront seen by shoppers, the admin pages used by the merchant, and the third-party services that keep the app online. All screenshots were taken from the demo store \path{my-favsion.myshopify.com} and the production deployment on Render.
+
+\subsubsection*{Storefront}
+Figure~\ref{fig:store-home} shows the home page of the demo fashion store and Figure~\ref{fig:store-product} a product page. Shoppers browse and add products to the cart as in any Shopify store; the recommendation widget appears as a theme app block.
+\reportfig{img/store_home.jpg}{Home page of the demo store \textit{My Favsion}.\label{fig:store-home}}{0.95}
+\reportfig{img/store_product.jpg}{Product page with size options and the Add to cart button.\label{fig:store-product}}{0.95}
+
+On the cart page the SmartCart widget, titled ``Matching with your cart'', reads the current cart, calls the App Proxy endpoint \path{/apps/ai/recommend} and renders up to five suggestions with discount badges and one-tap \textit{Add to cart} buttons (Figure~\ref{fig:store-cart}). The card size can be switched between small, medium and large. Below the cards, the ``Complete the look'' bar offers the bundle: all suggested items can be added at once and the Discount Function applies the bundle discount at checkout (Figure~\ref{fig:store-bundle}).
+\reportfig{img/store_cart_widget.jpg}{Cart page with the ``Matching with your cart'' recommendation widget.\label{fig:store-cart}}{0.95}
+\reportfig{img/store_cart_bundle.jpg}{Recommendation cards and the ``Complete the look'' bundle bar.\label{fig:store-bundle}}{0.95}
+\reportfig{img/store_product_related.jpg}{The theme's native ``You may also like'' section, shown for comparison.\label{fig:store-related}}{0.95}
+
+\subsubsection*{Admin Application}
+The merchant manages the app from pages embedded in the Shopify admin. The home page (Figure~\ref{fig:admin-home}) summarises the state of the model, the number of rules and the revenue attributed to recommendations. The Rules page lists every learned rule with its support, confidence and lift, and can be filtered by strategy and product (Figures~\ref{fig:admin-rules-f} and~\ref{fig:admin-rules}).
+\reportfig{img/admin_home.jpg}{Admin home page with the training status and summary metrics.\label{fig:admin-home}}{0.95}
+\reportfig{img/admin_rules_filters.jpg}{Rules page: filters by strategy and product.\label{fig:admin-rules-f}}{0.95}
+\reportfig{img/admin_rules.jpg}{Rules page: rule cards with antecedent, consequent and metrics.\label{fig:admin-rules}}{0.95}
+
+The Data page imports order history from CSV and starts training; the Match page links CSV product identifiers to Shopify products; and the Insights page reports the replay A/B test and the revenue through the widget (Figures~\ref{fig:admin-data}--\ref{fig:admin-insights}). The bundle discount is registered as an automatic discount in Shopify (Figure~\ref{fig:shopify-discount}).
+\reportfig{img/admin_data.jpg}{Data page: CSV import and training.\label{fig:admin-data}}{0.95}
+\reportfig{img/admin_match.jpg}{Match page: mapping imported products to Shopify products.\label{fig:admin-match}}{0.95}
+\reportfig{img/admin_insights.jpg}{Insights page with the replay A/B test results.\label{fig:admin-insights}}{0.95}
+\reportfig{img/shopify_discount.jpg}{The ``SmartCart bundle discount'' in Shopify Discounts, backed by the Discount Function.\label{fig:shopify-discount}}{0.95}
+
+\subsubsection*{Third-Party Services}
+The app server runs as a web service on Render (Figures~\ref{fig:render-services} and~\ref{fig:render-deploys}). Each push to the main branch triggers a new deploy. On the free plan the service sleeps after a period without traffic, and the first request then shows Render's start-up screen while the instance wakes (Figure~\ref{fig:render-cold}).
+\reportfig{img/render_services.jpg}{Render dashboard listing the SmartCart services.\label{fig:render-services}}{0.95}
+\reportfig{img/render_deploys.jpg}{Deploy history of the SmartCart web service on Render.\label{fig:render-deploys}}{0.95}
+\reportfig{img/render_coldstart.jpg}{Render start-up screen shown while a sleeping instance wakes.\label{fig:render-cold}}{0.95}
+
+To avoid this delay, a job on cron-job.org sends an HTTP request to the app every 30 minutes (cron expression \path{*/30 * * * *}), which keeps the instance awake (Figures~\ref{fig:cron-jobs} and~\ref{fig:cron-schedule}).
+\reportfig{img/cron_jobs.jpg}{Cron job list on cron-job.org.\label{fig:cron-jobs}}{0.95}
+\reportfig{img/cron_schedule.jpg}{Schedule of the keep-alive job (every 30 minutes).\label{fig:cron-schedule}}{0.95}
+
+\subsection{Summary of Chapter 4}
+This chapter described the implementation of all modules. The demo store provides 452 products and realistic orders; the widget is fast, stable and never empty; any CSV can be imported in seconds; five strategies share one Python interface used by both training and evaluation; and the admin, discount and deployment pieces bring the app close to production.
+\newpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Experiments and Evaluation}
+This chapter evaluates the system. It first compares the five learning strategies offline, then measures the effect of AI suggestions with a replay A/B test and validates the measurement pipeline with A/A tests. It ends with a discussion of limitations, the conclusion and future work.
+
+\subsection{Offline Evaluation}
+\reportfig{6-offline-evaluation.png}{Offline evaluation protocol\label{fig:offline}}{0.9}
+
+\subsubsection{Dataset and Split}
+The evaluation uses the UCI Online Retail dataset. After removing returns and fee codes, it contains 20,728 orders over 3,941 products. Orders are sorted by date; the oldest 80\% form the training set and the newest 20\% the test set (Table~\ref{tab:split}). Every model is therefore judged on orders that happened after everything it learned from, as in production.
+
+\begin{table}[H]
+\centering
+\caption{Time-based train/test split}
+\label{tab:split}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Split} & \textbf{Orders} & \textbf{Products} & \textbf{Period} \\
+\midrule
+Train (oldest 80\%) & 16,431 & 3,856 & 2010-12-01 -- 2011-10-26 \\
+Test (newest 20\%) & 4,108 & 3,062 & 2011-10-26 -- 2011-12-09 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Protocol: Basket Completion}
+The protocol (Figure~\ref{fig:offline}) simulates a shopper who has put part of an order in the cart:
+\begin{enumerate}
+    \item Sample 1,000 test orders with at least two products seen in training.
+    \item Shuffle each order. A random half of its products (at most 5) is the cart; the rest are the hidden items the customer really bought.
+    \item Each model recommends 10 products not in the cart.
+    \item Compute HitRate, Precision, Recall, NDCG and MRR at $K=5$ and $K=10$, coverage and answer rate.
+    \item Repeat with 3 random seeds and report mean $\pm$ standard deviation.
+\end{enumerate}
+A popularity model (best sellers) is added as a lower bound without personalisation. The whole evaluation runs in about five minutes on a laptop CPU with one command, and writes JSON, CSV and charts.
+
+\subsubsection{Results}
+Table~\ref{tab:offline} reports the results; Figure~\ref{fig:metrics} plots the @10 metrics.
+
+\begin{table}[H]
+\centering
+\caption{Offline results (1,000 carts $\times$ 3 seeds, mean $\pm$ std)}
+\label{tab:offline}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Model} & \textbf{HR@5} & \textbf{HR@10} & \textbf{P@10} & \textbf{R@10} & \textbf{NDCG@10} & \textbf{MRR@10} & \textbf{Coverage} \\
+\midrule
+Popularity & 0.225$\pm$.006 & 0.322$\pm$.015 & 0.052$\pm$.002 & 0.031$\pm$.000 & 0.064$\pm$.002 & 0.147$\pm$.004 & 0.3\% \\
+Apriori (baseline) & 0.658$\pm$.006 & 0.745$\pm$.010 & 0.184$\pm$.003 & 0.162$\pm$.002 & 0.259$\pm$.001 & 0.472$\pm$.008 & 28.4\% \\
+\textbf{FP-Growth} & \textbf{0.691}$\pm$.002 & \textbf{0.782}$\pm$.004 & \textbf{0.208}$\pm$.002 & \textbf{0.181}$\pm$.002 & \textbf{0.288}$\pm$.001 & 0.508$\pm$.006 & 36.2\% \\
+Item-kNN & 0.640$\pm$.002 & 0.726$\pm$.003 & 0.176$\pm$.003 & 0.159$\pm$.004 & 0.253$\pm$.003 & 0.471$\pm$.005 & \textbf{37.6\%} \\
+DEC & 0.594$\pm$.003 & 0.679$\pm$.005 & 0.157$\pm$.003 & 0.142$\pm$.004 & 0.230$\pm$.001 & 0.446$\pm$.004 & 34.6\% \\
+Hybrid & \textbf{0.691}$\pm$.007 & 0.774$\pm$.005 & 0.202$\pm$.002 & 0.176$\pm$.005 & 0.284$\pm$.002 & \textbf{0.518}$\pm$.004 & 37.3\% \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\reportfig{metrics_at_10.png}{Accuracy metrics at K = 10 for each model\label{fig:metrics}}{0.85}
+
+\begin{table}[H]
+\centering
+\caption{Answer rate and computational cost}
+\label{tab:cost}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Model} & \textbf{Answer rate} & \textbf{Fit time (s)} & \textbf{ms per cart} \\
+\midrule
+Popularity & 100.0\% & 0.03 & 0.12 \\
+Apriori & 98.5\% & 0.54 & 0.03 \\
+FP-Growth & 99.4\% & 28.29 & 0.08 \\
+Item-kNN & 100.0\% & 0.58 & 0.08 \\
+DEC & 100.0\% & 14.98 & 1.73 \\
+Hybrid & 100.0\% & 42.24 & 2.12 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Analysis}
+\textbf{FP-Growth is the best single model.} It beats the Apriori baseline on every accuracy metric: HitRate@10 +5.0\% (0.745 $\rightarrow$ 0.782), Precision@10 +13\%, NDCG@10 +11\% and MRR@10 +7.7\%. The gaps are many times larger than the standard deviations, so they are not noise. The gain comes mainly from two sources: FP-Growth keeps long baskets (up to 60 items) that the baseline drops above 15 items, and its ranking includes lift, which demotes rules whose consequent is merely popular. It also recommends 36\% of the catalogue instead of 28\%, so it is both more accurate and more diverse.
+
+\textbf{Hybrid matches FP-Growth and is the most robust.} It equals FP-Growth on HitRate@5, is 1\% lower on HitRate@10, has the best MRR (the first good suggestion appears earliest), the widest coverage among accurate models and always answers.
+
+\textbf{DEC alone is below the baseline.} This negative result is informative. DEC clusters products whose co-occurrence profiles are similar, which tends to group products of the same style or line. Inside a cluster, substitutes compete with complements, but the task is to find products bought \textit{together}, not products that \textit{resemble} each other. DEC is therefore better suited to ``similar items'' and cold start (new products with few orders) than to cart completion. Inside the hybrid, it adds diversity without hurting accuracy.
+
+\textbf{Personalisation matters.} Every learned model is about 2.3 times better than popularity on HitRate@10, and popularity recommends only 0.3\% of the catalogue.
+
+\textbf{All models are fast enough for the storefront.} Answering a cart takes under 3 ms. At serving time the app does not run the models at all but looks up precomputed rules, so the cost that matters is training time, which is at most 42 seconds.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{accuracy_vs_coverage.png}{\includegraphics[width=0.75\textwidth]{accuracy_vs_coverage.png}}{\fbox{\parbox{0.85\textwidth}{\centering\vspace{2.5cm}\textit{Image file:} \path{accuracy_vs_coverage.png}\vspace{2.5cm}}}}
+\caption{Accuracy versus catalogue coverage}
+\label{fig:acccov}
+\end{figure}
+
+Based on these results, FP-Growth is used as the default strategy of the demo store. On the matched demo data, training produces 50,000 rules. Table~\ref{tab:examples} shows examples that a merchant can inspect on the Rules page.
+
+\begin{table}[H]
+\centering
+\caption{Examples of learned rules on the demo store}
+\label{tab:examples}
+\begin{tabularx}{\textwidth}{p{3.2cm} L}
+\toprule
+\textbf{Cart} & \textbf{Suggestions (share of orders bought together)} \\
+\midrule
+Women's top & Pink skirt (66\%), white dress (38\%), grey heels (36\%), grey handbag (31\%) \\
+Women's handbag & Green top (75\%), sleeveless dress (63\%), heels (49\%) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Online Measurement: Replay A/B Test}
+\subsubsection{Setup}
+The demo store has no real shoppers, so a live A/B test would stay empty. The replay simulation produces A/B data from orders the model has never seen:
+\begin{itemize}
+    \item \textbf{Model:} FP-Growth (50,000 rules) trained only on orders up to 2011-10-25.
+    \item \textbf{Held-out orders:} 3,389 orders from 2011-10-26 to 2011-12-09 with at least two matched products.
+    \item \textbf{Visits:} each order becomes one visit; half of its products (at most 5) form the cart, the rest are what the shopper really bought. 2,000 visits per run, assigned 50/50 at random, 6 products shown.
+    \item \textbf{Same code path:} suggestions come from the same \texttt{recommendForCart()} used by the live widget; the control group receives best sellers.
+\end{itemize}
+
+\textbf{Shopper model.} Since behaviour must be simulated, a simple and identical model is applied to both groups:
+\begin{itemize}
+    \item probability of clicking a suggestion: 50\% if it is a product the shopper really bought, 4\% otherwise, multiplied by a position discount $1/\log_2(\text{position}+1)$;
+    \item probability of adding after a click: 80\% for a real purchase, 15\% otherwise;
+    \item a product added from the widget that was a real purchase is always bought; another added product is bought with 30\% probability;
+    \item without the widget, the shopper finds each product of their real order alone with 70\% probability.
+\end{itemize}
+The baseline of a visit is its expected order value without any widget (the cart plus 70\% of the value of the hidden products), and the revenue added per visitor is the order value minus this baseline. Expected values are used instead of random draws, because the large variance of order sizes (average around \$820) would otherwise hide the effect. Events are saved with \path{simulated = true}, so the dashboard and z-test process them exactly as live data.
+
+\subsubsection{Results}
+Table~\ref{tab:ab} reports four independent runs with different seeds.
+
+\begin{table}[H]
+\centering
+\caption{Replay A/B results: AI suggestions vs best sellers}
+\label{tab:ab}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{cccccc}
+\toprule
+\textbf{Seed} & \textbf{Visitors AI / ctrl} & \textbf{Click rate} & \textbf{Add-to-cart rate} & \textbf{95\% CI of diff.} & \textbf{Rev. from sugg. / visitor} \\
+\midrule
+1 & 1,029 / 971 & 36.6\% vs 24.5\% & 27.4\% vs 13.2\% & [+10.8, +17.7] pp & \$17.51 vs \$8.09 \\
+2 & 976 / 1,024 & 40.3\% vs 22.6\% & 28.3\% vs 12.2\% & [+12.6, +19.5] pp & \$17.48 vs \$8.68 \\
+3 & 986 / 1,014 & 38.1\% vs 23.1\% & 26.3\% vs 12.1\% & [+10.7, +17.5] pp & \$17.88 vs \$8.00 \\
+42 & 980 / 1,020 & 39.8\% vs 26.7\% & 28.7\% vs 13.5\% & [+11.6, +18.7] pp & \$19.22 vs \$9.30 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+In all four runs, AI suggestions increase the add-to-cart rate by 108--132\% relative to best sellers, with $p < 0.0001$, and every 95\% interval excludes zero. The click-through rate per shown product is about 8.3\% for AI versus 4.7\% for control. By suggestion type, rule-based suggestions reach a CTR of 8.6\% versus 5.0\% for best sellers.
+
+\begin{table}[H]
+\centering
+\caption{Revenue added by the widget per visitor (relative to no widget)}
+\label{tab:revenue}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{cccccc}
+\toprule
+\textbf{Seed} & \textbf{AI} & \textbf{Best sellers} & \textbf{AI $-$ best sellers} & \textbf{95\% CI} & \textbf{Total for AI group} \\
+\midrule
+1 & \$5.41 & \$2.59 & +\$2.82 & [+\$1.90, +\$3.74] & +\$2,902 \\
+2 & \$5.53 & \$2.94 & +\$2.60 & [+\$1.58, +\$3.61] & +\$2,535 \\
+3 & \$5.68 & \$2.62 & +\$3.06 & [+\$2.09, +\$4.03] & +\$3,015 \\
+42 & \$6.01 & \$3.18 & +\$2.83 & [+\$1.78, +\$3.89] & +\$2,778 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Compared with a best-seller widget, AI suggestions roughly double the revenue the widget adds, by about \$2.8 per visitor ($p < 0.0001$ in all runs). Relative to the whole order (about \$640), the effect is around 0.4\%, which is realistic for a cross-sell widget. When raw order values are compared instead of value minus baseline, no run is significant ($p = 0.06$--$1.0$): order-size noise is far larger than the effect. This shows why, on live data where no baseline exists, measuring revenue uplift requires many visitors, and why the dashboard displays the required sample size.
+
+\subsubsection{Validity Check: A/A Test}
+To verify that the assignment, logging and statistics do not create differences by themselves, 20 A/A runs were performed (seeds 101--120) in which both groups received AI suggestions. Only \textbf{1 of 20} runs was significant at 5\% for the add-to-cart rate, matching the expected false-positive rate, and \textbf{0 of 20} for revenue. The pipeline is therefore sound.
+
+\subsection{Functional Testing}
+Besides the quantitative experiments, the main functions were tested on the demo store (Table~\ref{tab:functest}).
+
+\begin{table}[H]
+\centering
+\caption{Functional test summary}
+\label{tab:functest}
+\begin{tabularx}{\textwidth}{L p{2.6cm}}
+\toprule
+\textbf{Test} & \textbf{Result} \\
+\midrule
+Widget on home, product and cart pages through the App Proxy & Passed \\
+Per-item quota for carts of 1, 2, 3--4 and 5+ items & Passed \\
+Variant SKUs counted as one product; cart items excluded & Passed \\
+Fallback chain when no rule matches; widget never empty & Passed \\
+Training preserves merchant rules and edits & Passed \\
+CSV import of 541,909 lines (about 4 s) and one-to-one matching & Passed \\
+Python failure falls back to JavaScript Apriori & Passed \\
+Discount Function: 7 unit test cases & Passed \\
+Admin pages in English and Vietnamese & Passed \\
+Discount applied on a live checkout; GDPR webhooks after deployment & Pending manual check \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Discussion and Limitations}
+\begin{itemize}
+    \item \textbf{Simulated demo data.} The basket structure is real (UCI) but mapped onto the shop's own fashion products. UCI baskets come from a gift retailer with wholesale-like orders of about 25 items, while fashion baskets are smaller. The evaluation should be repeated with the shop's own data once it has enough orders; the evaluation script accepts a JSON export for this purpose.
+    \item \textbf{Simulated shoppers.} The replay uses an assumed shopper model. The direction of the effect comes from the data (AI suggestions contain far more truly co-purchased items, as shown by HitRate), but the absolute numbers, especially revenue, depend on assumptions such as the 70\% ``find without help'' rate. A live A/B test needs about 4,400 visitors per group to detect a 12\% $\rightarrow$ 14\% change.
+    \item \textbf{Attribution.} Clicks older than 24 hours or made in another browser are not linked to orders, and ``revenue from suggestions'' includes items that might have been bought anyway. Only the A/B comparison measures the incremental effect.
+    \item \textbf{Hyperparameters} were not tuned. Tuning on a validation split could improve all models, especially DEC and item-kNN.
+    \item \textbf{Training in the request.} Training currently runs inside one HTTP request (about 30 s with FP-Growth); a background job would be more robust in production.
+\end{itemize}
+
+\subsection{Conclusion}
+Graduation Research III turned a working prototype into a recommendation app that is close to production and, more importantly, \textit{measurable}. The main achievements are:
+\begin{itemize}
+    \item a realistic fashion demo store (452 products, 1,854 SKUs, 300 orders, 274 customers) rebuilt from public datasets by scripts;
+    \item a storefront widget that is served through the App Proxy, learns at product level, recommends per cart item, keeps lists stable, renders instantly and is never empty;
+    \item a flexible CSV import with column mapping and one-to-one product matching, processing half a million lines in seconds;
+    \item a Python training worker with four new strategies, including a deep-learning method (DEC), under one interface shared with the evaluation;
+    \item a reproducible offline evaluation showing that FP-Growth improves HitRate@10 from 0.745 to 0.782 and coverage from 28\% to 36\% over the original baseline, together with an honest negative result for DEC;
+    \item an online measurement layer with event tracking, purchase attribution, an A/B test with proper statistics and a replay simulation showing that AI suggestions double the add-to-cart rate compared with best sellers, validated by A/A tests;
+    \item production features: bilingual admin, GDPR webhooks, security hardening, a real checkout discount through a Shopify Function, and a deployment setup.
+\end{itemize}
+
+Beyond the technical results, this phase taught me that building a recommender is as much about \textit{evaluation} as about algorithms. A time-based split, a clear protocol, repeated runs with standard deviations, a popularity lower bound and an A/A check turned vague impressions (``the suggestions look good'') into claims that can be verified. I also learned to work within the constraints of a real platform: script size limits, rate limits, signed proxies, function configuration limits and privacy obligations.
+
+\subsection{Future Work}
+\begin{enumerate}
+    \item \textbf{Live deployment and a real A/B test} on a store with real traffic, to confirm the replay results.
+    \item \textbf{Per-customer personalisation} using the stored customer IDs and order lines, for example sequential or session-based models.
+    \item \textbf{DEC for ``similar items'' and cold start}, on the product page rather than in the cart, and possibly with image embeddings of the product photos.
+    \item \textbf{Vietnamese storefront content}: translated product titles through Shopify's translation API, and evaluation on Vietnamese fashion data once access to such a dataset is granted.
+    \item \textbf{Background training jobs} with progress status, and hyperparameter tuning on a validation split.
+\end{enumerate}
+\newpage
+
+%%%%% References
+\addcontentsline{toc}{section}{References}
+\begin{thebibliography}{99}
+\bibitem{agrawal94} R. Agrawal and R. Srikant, ``Fast algorithms for mining association rules,'' in \textit{Proc. 20th Int. Conf. Very Large Data Bases (VLDB)}, 1994, pp. 487--499.
+\bibitem{han00} J. Han, J. Pei and Y. Yin, ``Mining frequent patterns without candidate generation,'' in \textit{Proc. ACM SIGMOD}, 2000, pp. 1--12.
+\bibitem{sarwar01} B. Sarwar, G. Karypis, J. Konstan and J. Riedl, ``Item-based collaborative filtering recommendation algorithms,'' in \textit{Proc. 10th Int. World Wide Web Conf.}, 2001, pp. 285--295.
+\bibitem{linden03} G. Linden, B. Smith and J. York, ``Amazon.com recommendations: item-to-item collaborative filtering,'' \textit{IEEE Internet Computing}, vol. 7, no. 1, pp. 76--80, 2003.
+\bibitem{xie16} J. Xie, R. Girshick and A. Farhadi, ``Unsupervised deep embedding for clustering analysis,'' in \textit{Proc. 33rd Int. Conf. Machine Learning (ICML)}, 2016, pp. 478--487.
+\bibitem{cormack09} G. V. Cormack, C. L. A. Clarke and S. Büttcher, ``Reciprocal rank fusion outperforms Condorcet and individual rank learning methods,'' in \textit{Proc. ACM SIGIR}, 2009, pp. 758--759.
+\bibitem{jarvelin02} K. Järvelin and J. Kekäläinen, ``Cumulated gain-based evaluation of IR techniques,'' \textit{ACM Trans. Information Systems}, vol. 20, no. 4, pp. 422--446, 2002.
+\bibitem{kohavi20} R. Kohavi, D. Tang and Y. Xu, \textit{Trustworthy Online Controlled Experiments: A Practical Guide to A/B Testing}. Cambridge University Press, 2020.
+\bibitem{levy14} O. Levy and Y. Goldberg, ``Neural word embedding as implicit matrix factorization,'' in \textit{Advances in Neural Information Processing Systems}, 2014.
+\bibitem{chen12} D. Chen, S. L. Sain and K. Guo, ``Data mining for the online retail industry: A case study of RFM model-based customer segmentation using data mining,'' \textit{Journal of Database Marketing and Customer Strategy Management}, vol. 19, pp. 197--208, 2012. (UCI Online Retail dataset)
+\bibitem{shopifyapp} Shopify, ``Shopify app development documentation: App Proxy, theme app extensions, webhooks,'' \url{https://shopify.dev/docs/apps}.
+\bibitem{shopifyfn} Shopify, ``Shopify Functions: Discount API,'' \url{https://shopify.dev/docs/api/functions}.
+\bibitem{raschka18} S. Raschka, ``MLxtend: Providing machine learning and data science utilities and extensions to Python's scientific computing stack,'' \textit{Journal of Open Source Software}, vol. 3, no. 24, 2018.
+\bibitem{pytorch} A. Paszke et al., ``PyTorch: An imperative style, high-performance deep learning library,'' in \textit{Advances in Neural Information Processing Systems}, 2019.
+\end{thebibliography}
+
+\end{document}

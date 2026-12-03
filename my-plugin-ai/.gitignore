@@ -34,3 +34,6 @@ database.sqlite
 __pycache__/
 /data/catalog/tstars/
 /data/catalog/pushed-orders-*.json
+
+# H&M Kaggle data (large, non-commercial licence: do not commit)
+/data/hm/

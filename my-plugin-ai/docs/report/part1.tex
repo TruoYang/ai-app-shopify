@@ -1,0 +1,415 @@
+\documentclass[12pt]{article}
+\usepackage[a4paper, left=3.5cm, right=2cm, top=3cm, bottom=3cm]{geometry}
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[vietnamese, english]{babel}
+\usepackage{mathptmx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{indentfirst}
+\usepackage[none]{hyphenat}
+\usepackage{graphicx}
+\usepackage{titlesec}
+\usepackage{adjustbox}
+\usepackage{parskip}
+\usepackage{setspace}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{listings}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{changepage}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    columns=fullflexible,
+    breaklines=true,
+    frame=single,
+    mathescape=false,
+    keywordstyle=\ttfamily,
+    commentstyle=\ttfamily\color{gray},
+    numbers=none,
+    xleftmargin=1em
+}
+
+\renewcommand{\arraystretch}{1.4}
+\setlength{\parindent}{15pt}
+\setstretch{1.2}
+\captionsetup{justification=centering}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\renewcommand{\labelitemiii}{$\circ$}
+\setcounter{secnumdepth}{4}
+\setcounter{tocdepth}{2}
+\numberwithin{figure}{section}
+\numberwithin{table}{section}
+\numberwithin{equation}{section}
+
+% Figure helper: shows the image if it has been uploaded to the project,
+% otherwise a framed placeholder with the expected file name.
+\newcommand{\reportfig}[3]{%
+\begin{figure}[H]
+    \centering
+    \IfFileExists{#1}{\includegraphics[width=#3\textwidth]{#1}}{%
+        \fbox{\parbox{0.85\textwidth}{\centering\vspace{2.5cm}\textit{Image file:} \texttt{\detokenize{#1}}\vspace{2.5cm}}}}
+    \caption{#2}
+\end{figure}}
+
+\begin{document}
+
+\begin{titlepage}
+    \begin{center}
+        \vspace*{0.5cm}
+        {\Large \textbf{HANOI UNIVERSITY OF SCIENCE AND TECHNOLOGY}}\\[0.3cm]
+        {\normalsize SCHOOL OF INFORMATION AND COMMUNICATIONS TECHNOLOGY}\\[1cm]
+
+        \IfFileExists{logo_hust.png}{\includegraphics[width=0.6\textwidth]{logo_hust.png}}{\vspace{4cm}}
+
+        \vspace{1cm}
+        {\Large GRADUATION RESEARCH III}\\[0.5cm]
+        {\Large \bfseries Report}\\[0.3cm]
+        {\Huge \bfseries SmartCart RCM: \\ \vspace{0.3cm} \LARGE Machine-Learning Product Recommendations \\ \vspace{0.2cm} for Shopify Stores}\\[2cm]
+
+        \begin{adjustwidth}{1cm}{0cm}
+        \begin{flushleft}
+        \setlength{\tabcolsep}{4pt}
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{>{\bfseries}ll}
+            Instructor: & Dr. Bui Trong Tung \\
+            Major: & Information Technology – Global ICT \\
+            Student: & Nguyen Dang Truong Giang \\
+        \end{tabular}
+        \end{flushleft}
+        \end{adjustwidth}
+
+        \vfill
+        {\large Hanoi, December 2026}
+    \end{center}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\renewcommand{\listfigurename}{List of figures}
+\addcontentsline{toc}{section}{\listfigurename}
+\listoffigures
+\renewcommand{\listtablename}{List of tables}
+\addcontentsline{toc}{section}{\listtablename}
+\listoftables
+\newpage
+
+%%%%% Acknowledgements
+\section*{ACKNOWLEDGEMENTS}
+\addcontentsline{toc}{section}{Acknowledgements}
+First and foremost, I would like to express my sincere gratitude to the Board of Management of SOICT - HUST and the lecturers of the School of ICT for the foundational knowledge they have given me throughout my studies.
+
+I am deeply grateful to my supervisor, \textbf{Dr. Bui Trong Tung}, for his continued guidance across Graduation Research II and III. His feedback pushed this project from a working prototype towards a system that can be evaluated with real metrics: comparing several learning algorithms, measuring them offline on held-out orders, and designing an A/B test for the storefront.
+
+I also thank the authors of the public datasets used in this work (UCI Online Retail, Fashion Product Images and Tstars-VTON), without which a realistic demo store and a fair evaluation would not have been possible.
+
+Despite my efforts, this report may still contain shortcomings due to my limited practical experience. I welcome any comments and suggestions from the lecturers to improve the project further.
+
+Sincerely.
+
+\vspace{2cm}
+\begin{flushright}
+    \begin{tabular}{c}
+        \textit{Hanoi, December 2026}\\
+        \textbf{Giang}\\
+        Nguyen Dang Truong Giang
+    \end{tabular}
+\end{flushright}
+\newpage
+
+%%%%% Abstract
+\section*{ABSTRACT}
+\addcontentsline{toc}{section}{Abstract}
+In Graduation Research II, I built \textbf{my-plugin-ai}, a Shopify embedded application that learns association rules (A $\rightarrow$ B) from a merchant's past orders with an Apriori-style miner and shows product suggestions in the storefront cart. That prototype proved the end-to-end pipeline, but it had clear limits: it was tied to a temporary Cloudflare tunnel URL, it supported only one algorithm, it gave few suggestions for large carts, it could not import order history in arbitrary formats, and there was no way to tell whether the suggestions actually helped sales.
+
+This report presents Graduation Research III, in which the prototype is rebuilt into \textbf{SmartCart RCM}, a recommendation app that is closer to production. The work has four parts. First, a realistic fashion demo store with 452 products, 1,854 variants, 300 orders and 274 customers is generated entirely by scripts from public datasets. Second, the storefront widget is redesigned: it is served through the Shopify App Proxy, recommends per cart item with a quota that depends on cart size, keeps earlier suggestions when the cart changes, renders instantly from a browser cache and never shows an empty state thanks to a chain of fallbacks. Third, a flexible CSV import wizard and a one-to-one product matching page let merchants train on any order history. Fourth, and most importantly, the learning component is moved to a Python worker that implements four new strategies (FP-Growth, item-kNN, Deep Embedded Clustering and a Reciprocal-Rank-Fusion hybrid) next to the original Apriori baseline.
+
+All strategies are evaluated offline with a time-based 80/20 split and a basket-completion protocol on the UCI Online Retail dataset (1,000 carts $\times$ 3 seeds). FP-Growth improves HitRate@10 from 0.745 to 0.782, Precision@10 by 13\% and NDCG@10 by 11\% over the baseline, while widening catalogue coverage from 28\% to 36\%. The app also records impressions, clicks, add-to-cart events and attributed purchases, and runs an A/B test between AI suggestions and a best-seller control. In a replay simulation on 2,000 held-out orders, AI suggestions roughly double the add-to-cart rate (about 28\% vs 13\%, $p<0.0001$), and an A/A check confirms that the measurement pipeline does not create differences on its own. Finally, the admin is bilingual (Vietnamese/English), GDPR webhooks are implemented, and merchants can attach a real checkout discount to a rule through a Shopify Discount Function.
+
+\textbf{Keywords:} recommender system, association rules, FP-Growth, item-kNN, deep embedded clustering, Shopify app, offline evaluation, A/B testing.
+\newpage
+
+%%%%% Preface
+\section*{PREFACE}
+\addcontentsline{toc}{section}{Preface}
+E-commerce keeps growing, and for small and medium merchants the question is no longer only how to attract new visitors but how to sell more to the visitors they already have. Cross-selling through \textbf{product recommendations} is one of the most effective levers for \textbf{Average Order Value (AOV)}. Large retailers build their own recommendation teams; merchants on Shopify usually install a third-party app, and many of those apps either show generic ``best sellers'' or rely on black-box models the merchant cannot inspect or control.
+
+Graduation Research II answered the first half of this problem: it showed that a Shopify app can learn simple, explainable rules from a store's own orders and serve them in the cart. Graduation Research III answers the second half: \textit{which} learning method should be used, \textit{how well} does it work, and \textit{how} can a merchant verify the effect on real sales. To answer these questions honestly, the project needed three things the first version did not have: a realistic store with realistic order history, a reproducible offline evaluation, and an online measurement layer.
+
+\subsection*{SUMMARY OF REPORT CONTENTS}
+The report is organized into five chapters:
+\begin{itemize}
+    \item \textbf{Chapter 1 - Introduction:} recalls the results of Graduation Research II, identifies its limitations and defines the goals and scope of this phase.
+    \item \textbf{Chapter 2 - Theoretical Background:} presents the recommendation problem, association rule mining (Apriori and FP-Growth), neighbourhood-based collaborative filtering, Deep Embedded Clustering, rank fusion, offline ranking metrics and the statistics behind A/B testing.
+    \item \textbf{Chapter 3 - System Analysis and Design:} describes the use cases, the overall architecture, the data model and the design of the main workflows (data import, training, recommendation, measurement and discount).
+    \item \textbf{Chapter 4 - Implementation:} explains how each module was built: the demo store generator, the storefront widget, the CSV import, the Python training worker, the bilingual admin, the privacy webhooks and the deployment setup.
+    \item \textbf{Chapter 5 - Experiments and Evaluation:} reports the offline comparison of the algorithms, the replay A/B test, the A/A validity check and a discussion of limitations, followed by the conclusion and future work.
+\end{itemize}
+\newpage
+
+%%%%% Abbreviations
+\section*{List of Abbreviations}
+\addcontentsline{toc}{section}{List of Abbreviations}
+\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{p{3cm} p{10.5cm}}
+    A/A test & A test in which both groups receive the same treatment, used to check the measurement pipeline \\
+    A/B test & Randomized controlled experiment comparing two variants \\
+    AOV & Average Order Value \\
+    API & Application Programming Interface \\
+    CSV & Comma-Separated Values \\
+    CTR & Click-Through Rate \\
+    DEC & Deep Embedded Clustering \\
+    FP-Growth & Frequent Pattern Growth \\
+    GDPR & General Data Protection Regulation \\
+    GID & Shopify Global ID, e.g. \texttt{gid://shopify/Product/...} \\
+    kNN & k-Nearest Neighbours \\
+    MRR & Mean Reciprocal Rank \\
+    NDCG & Normalized Discounted Cumulative Gain \\
+    ORM & Object-Relational Mapping \\
+    PPMI & Positive Pointwise Mutual Information \\
+    RRF & Reciprocal Rank Fusion \\
+    SKU & Stock Keeping Unit \\
+    SVD & Singular Value Decomposition \\
+    UI / UX & User Interface / User Experience \\
+    WASM & WebAssembly \\
+\end{longtable}
+
+\section*{Glossary of Terms}
+\addcontentsline{toc}{section}{Glossary of Terms}
+\begin{itemize}
+    \item \textbf{Product key:} the common prefix of all variant SKUs of one product (e.g. \texttt{AUR-TOP-8558} for \texttt{AUR-TOP-8558-M}). Rules are learned between product keys so that sizes of one product count as one item.
+    \item \textbf{Rule:} a record ``cart products $\rightarrow$ suggested product'' with confidence, support, source (model or merchant), status, priority and an optional discount.
+    \item \textbf{Strategy:} the training algorithm selected by the merchant (Apriori, FP-Growth, item-kNN, DEC or Hybrid).
+    \item \textbf{Fallback:} a non-personalised suggestion (same category, recent orders, best seller, new arrival) used when no rule matches.
+    \item \textbf{App Proxy:} a Shopify mechanism that forwards requests from the store's own domain (\texttt{/apps/ai/...}) to the app server and signs them.
+    \item \textbf{Replay:} a simulation in which held-out historical orders are turned into storefront visits to produce A/B data.
+    \item \textbf{Control group:} visitors who only see best sellers during an A/B test.
+\end{itemize}
+\newpage
+\pagenumbering{arabic}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction}
+This chapter places Graduation Research III in context. It summarizes what the first version of the app achieved, analyses the problems that remained, and from these problems derives the goals, scope and method of the current phase.
+
+\subsection{Background and Motivation}
+Product recommendation is one of the oldest and most visible applications of machine learning in e-commerce. Reports from large retailers attribute a significant share of revenue to ``customers who bought this also bought'' style widgets, and even when a recommended item is not bought, its presence increases the chance of an additional purchase. For merchants the value is simple: every extra item added to a cart raises AOV without any extra acquisition cost.
+
+Shopify hosts millions of merchants, most of them small and medium businesses. The platform offers a rich app ecosystem: embedded admin pages, storefront theme extensions, webhooks and the GraphQL Admin API. This makes it possible to deliver a recommendation engine that is specific to each store, learning from that store's own orders instead of applying a generic model. A fashion shop in Hanoi and a gift shop in London have very different co-purchase patterns; a good app should discover them automatically.
+
+In Graduation Research II, this idea was implemented as \textbf{my-plugin-ai}. The merchant clicked ``Train AI model'' in the Shopify admin; the server fetched orders through GraphQL pagination, mined pairs and triples of SKUs with an Apriori-style algorithm, stored the resulting rules in SQLite through Prisma, and a theme app extension showed suggestions in the cart by calling \texttt{/api/recommend}. The prototype worked end to end on a development store.
+
+\subsection{Limitations of the Previous Version}
+Using the prototype on a more realistic store quickly revealed several problems, grouped below by area.
+
+\textbf{Platform and deployment.}
+\begin{itemize}
+    \item The widget called the backend through a hard-coded Cloudflare tunnel URL. Every time the development server restarted, the URL changed and the widget broke.
+    \item Training deleted all rules, including rules the merchant had created or edited by hand.
+\end{itemize}
+
+\textbf{Recommendation quality and experience.}
+\begin{itemize}
+    \item Rules were learned between variant SKUs, so ``T-shirt size M'' and ``T-shirt size L'' were treated as different products and split the statistics.
+    \item Suggestions were computed from the whole cart only. For carts with three or more items, often no rule matched and the widget was empty.
+    \item Every cart change produced a completely new list, and the widget showed an empty state while waiting for the network.
+    \item The widget only existed on the cart page and had no ``Add to cart'' button.
+\end{itemize}
+
+\textbf{Data.}
+\begin{itemize}
+    \item CSV import expected one fixed file layout, and imported product codes had no link to the shop's own products.
+    \item All orders were used regardless of age, so very old purchasing behaviour weighed as much as recent behaviour.
+    \item The development store had only a handful of products and orders, too few to learn or evaluate anything meaningful.
+\end{itemize}
+
+\textbf{Algorithm and evaluation.}
+\begin{itemize}
+    \item Only one algorithm (Apriori) existed, and its quality had never been measured.
+    \item There was no way to know whether suggestions led to clicks, add-to-cart actions or revenue.
+\end{itemize}
+
+\subsection{Goals of Graduation Research III}
+From these limitations, the goals of this phase are:
+\begin{enumerate}
+    \item \textbf{Realistic environment:} build a demo fashion store with real product images, variants, categories and a realistic order history, reproducible from scripts.
+    \item \textbf{Robust recommendation core:} serve the widget through the App Proxy, learn at product level, recommend per cart item, keep earlier suggestions, render instantly, never show an empty widget, and add widgets on the home and product pages with an ``Add to cart'' button.
+    \item \textbf{Flexible data:} accept any CSV order export through a column-mapping wizard, match CSV products to shop products, and let merchants restrict training to a date window.
+    \item \textbf{Better algorithms with evidence:} implement FP-Growth, item-kNN, Deep Embedded Clustering (DEC, the deep-learning contribution) and a hybrid, and compare them with the Apriori baseline in a reproducible offline evaluation.
+    \item \textbf{Online measurement:} track recommendation events, attribute purchases, and run an A/B test with proper statistics, shown on a merchant dashboard.
+    \item \textbf{Production readiness:} bilingual admin, GDPR webhooks, security hardening, a real checkout discount for bundled rules, and a deployment setup that removes the dependency on the tunnel.
+\end{enumerate}
+
+\subsection{Scope and Method}
+The app serves \textbf{one shop at a time}: each merchant's data is used only for that merchant, and no data is shared between shops. Recommendations are item-to-item (``what goes with what is in the cart''); per-customer personalisation from browsing history is out of scope, although customer identifiers are now stored to prepare for it. Image-similarity recommendation was considered and deliberately postponed.
+
+The work followed seven phases agreed with the supervisor (Table~\ref{tab:phases}). Each phase was split into small steps, and a step was only marked as done after it had been verified, either by automated tests or by checking the rendered result on the store.
+
+\begin{table}[H]
+\centering
+\caption{Development phases of Graduation Research III}
+\label{tab:phases}
+\begin{tabularx}{\textwidth}{c p{3.6cm} L}
+\toprule
+\textbf{Phase} & \textbf{Name} & \textbf{Main content} \\
+\midrule
+1 & Demo store & Catalog builder, product seeding, collections, theme \\
+2 & Core and widget & Merchant rules preserved, product keys, per-item quota, cache, fallbacks, product-page widget, App Proxy \\
+3 & Data & CSV import wizard, product matching page, training date window \\
+4 & Algorithms & Python worker, Apriori / FP-Growth / item-kNN / DEC / Hybrid, offline evaluation, ranking priority, scheduled retraining \\
+5 & Measurement & Event tracking, Insights dashboard, A/B test, replay simulation \\
+6 & Production & VI/EN admin, Discount Function, GDPR webhooks, security, Postgres and deployment \\
+7 & Documentation & System flow diagrams in English and Vietnamese \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Technology Stack}
+Most of the stack from Graduation Research II is kept, with three important additions: a \textbf{Python} machine-learning worker, a \textbf{Shopify Function} for discounts and a \textbf{Postgres} profile for deployment. Table~\ref{tab:stack} summarizes the technologies and their roles.
+
+\begin{table}[H]
+\centering
+\caption{Technology stack of SmartCart RCM}
+\label{tab:stack}
+\begin{tabularx}{\textwidth}{p{3.8cm} L}
+\toprule
+\textbf{Layer} & \textbf{Technology and role} \\
+\midrule
+Platform & Shopify (embedded app, Admin GraphQL API, App Proxy, webhooks, theme app extensions, Functions) \\
+Admin UI & React, React Router, Shopify Polaris, App Bridge; bilingual through a small \texttt{i18n} module \\
+Backend & Node.js (React Router server), Prisma ORM \\
+Database & SQLite for local development, PostgreSQL for deployment \\
+Machine learning & Python 3.12, NumPy, pandas, scikit-learn, mlxtend (FP-Growth), PyTorch CPU (DEC), matplotlib \\
+Storefront & Theme app extension (Liquid + vanilla JavaScript under 10 KB), Fetch API, Shopify cart events \\
+Discount & Shopify Discount Function in JavaScript compiled to WebAssembly \\
+Tooling & Shopify CLI, Docker, Render blueprint, Mermaid for diagrams, Vitest \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The choice of Python for training deserves a word. The original Apriori ran inside Node.js, which is convenient for small data but has a weak ecosystem for numerical computing and deep learning. Moving training into a separate Python process gives access to mature implementations (mlxtend for FP-Growth, scikit-learn for SVD and k-means, PyTorch for the autoencoder) while keeping all database logic in Node.js. The two sides exchange plain JSON files, so the storefront and the database layer did not need to change when new algorithms were added.
+\newpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Theoretical Background}
+This chapter presents the theory behind the recommendation strategies and the evaluation methods used in the project. It starts with a formal definition of the problem, then describes each family of algorithms, and ends with the metrics and statistical tests used in Chapter 5.
+
+\subsection{The Basket Recommendation Problem}
+Let $I = \{i_1, \dots, i_m\}$ be the set of products of a shop and $D = \{T_1, \dots, T_N\}$ the set of past orders, where each order (transaction) $T \subseteq I$ is the set of distinct products it contains. Given the current cart $C \subseteq I$, the goal is to return an ordered list of $K$ products $R = (r_1, \dots, r_K)$, with $r_j \notin C$, that the shopper is most likely to add.
+
+This is a \textbf{top-K ranking} problem with \textbf{implicit feedback}: the data contain only purchases, never explicit ratings or explicit ``not interested'' signals. Two further characteristics shape the choice of methods:
+\begin{itemize}
+    \item \textbf{Sparsity:} a typical shop has thousands of products, but an order contains only a few, so most product pairs never co-occur.
+    \item \textbf{Complementarity vs similarity:} a good cart suggestion is usually a \textit{complement} (a skirt for a blouse), not a \textit{substitute} (another blouse). Methods that find similar products are not automatically good at finding complementary ones, a point that turns out to be important for DEC.
+\end{itemize}
+
+\subsection{Association Rule Mining}
+\subsubsection{Support, Confidence and Lift}
+An association rule $X \rightarrow Y$ with $X, Y \subseteq I$ and $X \cap Y = \emptyset$ states that orders containing $X$ tend to contain $Y$. Its strength is measured by:
+\begin{align}
+    \text{support}(X) &= \frac{|\{T \in D : X \subseteq T\}|}{N} \\
+    \text{confidence}(X \rightarrow Y) &= \frac{\text{support}(X \cup Y)}{\text{support}(X)} = P(Y \mid X) \\
+    \text{lift}(X \rightarrow Y) &= \frac{\text{confidence}(X \rightarrow Y)}{\text{support}(Y)}
+\end{align}
+Lift above 1 means that $Y$ is bought with $X$ more often than its general popularity would predict. Lift is useful to demote rules whose consequent is simply a best seller, which would otherwise dominate by confidence alone.
+
+In this project, $|Y| = 1$ (one suggested product) and $|X| \in \{1, 2\}$, giving rules of the form ``A $\rightarrow$ C'' and ``A + B $\rightarrow$ C''. Absolute support (the number of orders) is stored in the database because it is easier for merchants to read.
+
+\subsubsection{Apriori}
+Apriori (Agrawal and Srikant, 1994) finds all itemsets whose support exceeds a threshold by exploiting the \textit{downward closure} property: every subset of a frequent itemset is frequent. It proceeds level by level: frequent 1-itemsets generate candidate 2-itemsets, which are counted in a pass over the data, and so on. Rules are then derived from the frequent itemsets.
+
+Apriori is simple and transparent, but the number of candidates grows quickly with long transactions. The baseline used in Graduation Research II therefore skipped orders with more than 15 items, which loses information on large baskets.
+
+\subsubsection{FP-Growth}
+FP-Growth (Han, Pei and Yin, 2000) avoids candidate generation. It first compresses the database into an \textbf{FP-tree}, a prefix tree in which each order is inserted with its items sorted by global frequency, so that orders sharing frequent items share a path. Frequent itemsets are then mined recursively from \textit{conditional pattern bases}: for each item, the paths that end in it form a smaller database from which a conditional FP-tree is built. Only two passes over the data are needed.
+
+Because of this compression, FP-Growth can keep much longer orders (up to 60 items in this project) without exploding in cost. In the implementation, rules are mined with mlxtend's FP-Growth, filtered by minimum support count and confidence, and ranked by a score that combines confidence, support and lift.
+
+\subsection{Neighbourhood-based Collaborative Filtering: Item-kNN}
+Item-based collaborative filtering (Sarwar et al., 2001) represents each product $i$ by its purchase vector $\mathbf{v}_i \in \{0,1\}^N$ over all orders. The similarity between two products is the cosine of their vectors:
+\begin{equation}
+    \text{sim}(i, j) = \frac{\mathbf{v}_i \cdot \mathbf{v}_j}{\|\mathbf{v}_i\| \, \|\mathbf{v}_j\|} = \frac{c_{ij}}{\sqrt{c_i \, c_j}}
+\end{equation}
+where $c_{ij}$ is the number of orders containing both products and $c_i$ the number containing $i$. Only the $k$ most similar neighbours of each product are kept. The score of a candidate $j$ for cart $C$ is the sum of its similarities to the cart items:
+\begin{equation}
+    \text{score}(j \mid C) = \sum_{i \in C} \text{sim}(i, j)
+\end{equation}
+Item-kNN is fast, always answers when at least one cart item has neighbours, and naturally combines evidence from several cart items, which rules with a fixed antecedent cannot do.
+
+\subsection{Deep Embedded Clustering}
+Deep Embedded Clustering (Xie, Girshick and Farhadi, 2016) learns a low-dimensional representation and a clustering at the same time. It was chosen as the deep-learning contribution of the project because it gives every product, including rarely sold ones, a dense embedding and a cluster, which can help with diversity and cold start.
+
+\subsubsection{Product Features}
+Each product is first described by its row in the \textbf{PPMI} (positive pointwise mutual information) co-occurrence matrix:
+\begin{equation}
+    \text{PPMI}(i, j) = \max\left(0, \log \frac{P(i, j)}{P(i)\,P(j)}\right)
+\end{equation}
+PPMI removes the effect of popularity, so that two products are close when they co-occur more than expected. The matrix is reduced to 128 dimensions with truncated SVD.
+
+\subsubsection{Autoencoder Pre-training}
+A fully connected autoencoder (128 $\rightarrow$ 256 $\rightarrow$ 128 $\rightarrow$ 32 and back) is trained to reconstruct these features with a mean-squared error loss. The 32-dimensional bottleneck $\mathbf{z}_i$ is the product embedding.
+
+\subsubsection{Clustering Objective}
+Cluster centres $\boldsymbol{\mu}_j$ are initialised with k-means on the embeddings. DEC then computes a soft assignment of product $i$ to cluster $j$ using a Student's t-distribution:
+\begin{equation}
+    q_{ij} = \frac{(1 + \|\mathbf{z}_i - \boldsymbol{\mu}_j\|^2)^{-1}}{\sum_{j'} (1 + \|\mathbf{z}_i - \boldsymbol{\mu}_{j'}\|^2)^{-1}}
+\end{equation}
+and a sharpened target distribution that emphasises confident assignments:
+\begin{equation}
+    p_{ij} = \frac{q_{ij}^2 / f_j}{\sum_{j'} q_{ij'}^2 / f_{j'}}, \qquad f_j = \sum_i q_{ij}
+\end{equation}
+The encoder and the centres are fine-tuned together by minimising $\mathrm{KL}(P \,\|\, Q) = \sum_i \sum_j p_{ij} \log \frac{p_{ij}}{q_{ij}}$.
+
+\subsubsection{From Clusters to Recommendations}
+For a cart, candidates are taken from the clusters of the cart items and ranked by a mix of embedding similarity and co-purchase count. As discussed in Chapter 5, this works well for ``similar items'' but less well for cart completion, because a cluster gathers substitutes as well as complements.
+
+\subsection{Rank Fusion: Reciprocal Rank Fusion}
+Different recommenders make different mistakes, so combining them can improve robustness. Reciprocal Rank Fusion (Cormack, Clarke and Büttcher, 2009) merges ranked lists without needing comparable scores:
+\begin{equation}
+    \text{RRF}(j) = \sum_{m} \frac{w_m}{k + \text{rank}_m(j)}
+\end{equation}
+where $\text{rank}_m(j)$ is the position of product $j$ in the list of model $m$, $w_m$ its weight and $k$ a constant (60 in the original paper and in this project). The Hybrid strategy fuses FP-Growth, item-kNN and DEC with weights 1, 0.5 and 0.5. The weights were fixed before testing and were not tuned on the test split.
+
+\subsection{Offline Evaluation Metrics}
+Let $H$ be the set of hidden products that the shopper really bought in addition to the cart, and $R_K$ the top-$K$ list. The following metrics are averaged over test carts:
+\begin{align}
+    \text{HitRate@}K &= \mathbb{1}\left[|R_K \cap H| > 0\right] \\
+    \text{Precision@}K &= \frac{|R_K \cap H|}{K}, \qquad \text{Recall@}K = \frac{|R_K \cap H|}{|H|} \\
+    \text{NDCG@}K &= \frac{\sum_{j=1}^{K} \mathbb{1}[r_j \in H] / \log_2(j+1)}{\sum_{j=1}^{\min(K,|H|)} 1/\log_2(j+1)} \\
+    \text{MRR@}K &= \frac{1}{\text{rank of the first hit}} \quad (0 \text{ if no hit})
+\end{align}
+Two system-level metrics complete the picture: \textbf{coverage}, the share of the catalogue that is recommended at least once (a proxy for diversity), and \textbf{answer rate}, the share of carts that receive any recommendation.
+
+To mimic production, the data are split \textbf{by time}: models learn from older orders and are tested on newer ones. A random split would leak future co-purchase patterns into training and overestimate quality.
+
+\subsection{Online Experiments and A/B Testing}
+Offline hits are only a proxy for business value. The reference method for measuring real impact is a randomized controlled experiment (A/B test): visitors are randomly assigned to a treatment group (AI suggestions) or a control group (best sellers), and the groups are compared on a metric such as the add-to-cart rate.
+
+\subsubsection{Two-proportion z-test}
+For conversion rates $\hat{p}_A = x_A / n_A$ and $\hat{p}_B = x_B / n_B$, the pooled proportion is $\hat{p} = (x_A + x_B)/(n_A + n_B)$ and the test statistic is:
+\begin{equation}
+    z = \frac{\hat{p}_A - \hat{p}_B}{\sqrt{\hat{p}(1-\hat{p})\left(\frac{1}{n_A} + \frac{1}{n_B}\right)}}
+\end{equation}
+The two-sided p-value is $2(1 - \Phi(|z|))$. The 95\% confidence interval of the difference uses the unpooled standard error $\sqrt{\hat{p}_A(1-\hat{p}_A)/n_A + \hat{p}_B(1-\hat{p}_B)/n_B}$.
+
+\subsubsection{Sample Size}
+To detect a difference between $p_1$ and $p_2$ with significance $\alpha$ and power $1-\beta$, each group needs approximately:
+\begin{equation}
+    n = \frac{\left(z_{1-\alpha/2} + z_{1-\beta}\right)^2 \left[p_1(1-p_1) + p_2(1-p_2)\right]}{(p_1 - p_2)^2}
+\end{equation}
+With $\alpha = 0.05$ and 80\% power, detecting an improvement from 12\% to 14\% requires about 4,400 visitors per group. This number is shown on the dashboard so that merchants do not stop a test too early.
+
+\subsubsection{A/A Test}
+In an A/A test both groups receive the same treatment. At $\alpha = 0.05$, about 5\% of A/A runs should be ``significant'' by chance. A much higher rate would reveal a bug in assignment, logging or statistics, so the A/A test is a cheap validity check for the whole pipeline.
+
+\subsection{Summary of Chapter 2}
+This chapter defined the basket recommendation problem and introduced the five strategies compared in this work: two rule miners (Apriori and FP-Growth), a neighbourhood method (item-kNN), a deep clustering method (DEC) and a rank-fusion hybrid. It also presented the offline ranking metrics with a time-based split and the statistics of A/B and A/A testing. The next chapter shows how these ideas are organised into a system.
+\newpage

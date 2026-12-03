@@ -1,0 +1,184 @@
+
+% ---- TikZ diagrams (used when the PNG of the same name is not uploaded) ----
+\usetikzlibrary{positioning, arrows.meta, calc}
+\tikzset{
+  box/.style={draw=blue!50!black, rounded corners=3pt, fill=blue!6, align=center, font=\footnotesize, minimum height=1.0cm, text width=2.6cm, inner sep=3pt},
+  dbox/.style={box, fill=orange!12, draw=orange!60!black},
+  gbox/.style={box, fill=green!10, draw=green!40!black},
+  gray box/.style={box, fill=gray!10, draw=gray!60!black},
+  actor/.style={draw, circle, fill=yellow!20, font=\footnotesize\bfseries, minimum size=1.35cm, inner sep=1pt, align=center},
+  arr/.style={-{Stealth[length=2.2mm]}, semithick},
+  darr/.style={arr, dashed},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt}
+}
+\newcommand{\sub}[1]{\\[-1pt]{\scriptsize\color{black!70}#1}}
+\newcommand{\deftikzfig}[2]{\expandafter\def\csname tikzfig@#1\endcsname{#2}}
+
+\deftikzfig{1-architecture.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[actor] (merchant) at (0,0) {Merchant};
+  \node[actor] (shopper) at (0,-3.4) {Shopper};
+  \node[box] (admin) at (3.1,0) {Embedded admin app\sub{React + Polaris}};
+  \node[box] (widget) at (3.1,-3.4) {Storefront widget\sub{theme app extension}};
+  \node[gray box] (bridge) at (6.6,0) {App Bridge\sub{session token}};
+  \node[gray box] (proxy) at (6.6,-3.4) {Shopify App Proxy\sub{signed /apps/ai/*}};
+  \node[gbox, minimum height=2.2cm] (server) at (10.1,-1.7) {\textbf{App server}\sub{Node.js: routes,\\ recommender, training,\\ events, scheduler}};
+  \node[gbox] (py) at (13.6,0.4) {Python worker\sub{FP-Growth, kNN, DEC}};
+  \node[dbox] (db) at (13.6,-1.7) {Database\sub{Prisma: SQLite / Postgres}};
+  \node[gray box] (api) at (13.6,-3.8) {Shopify Admin API\sub{orders, webhooks}};
+  \node[gray box] (fn) at (13.6,-5.8) {Discount Function\sub{WASM at checkout}};
+  \draw[arr] (merchant) -- (admin);
+  \draw[arr] (shopper) -- (widget);
+  \draw[arr] (admin) -- (bridge);
+  \draw[arr] (widget) -- (proxy);
+  \draw[arr] (bridge.east) -| (server.north);
+  \draw[arr] (proxy.east) -| node[lbl, pos=0.25, above=1pt]{recommend, event} (server.south);
+  \draw[arr, <->] (server) -- (db);
+  \draw[arr, <->] (server.north east) -- node[lbl, above, sloped]{JSON} (py.west);
+  \draw[arr, <->] (server.south east) -- node[lbl, below, sloped]{GraphQL} (api.west);
+  \draw[darr] (api) -- node[lbl, right=2pt]{discount config} (fn);
+\end{tikzpicture}
+\end{adjustbox}}
+
+\deftikzfig{2-demo-store-data.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[dbox] (fpi) at (0,0) {Fashion Product Images\sub{233 products}};
+  \node[dbox] (tst) at (0,-1.6) {Tstars-VTON\sub{219 Asian-style products}};
+  \node[box] (cat) at (4,-0.8) {Catalog scripts\sub{sizes, prices, metafields}};
+  \node[gbox] (shop) at (8,-0.8) {\textbf{Demo store}\sub{452 products, 1,854 SKUs,\\ 12 collections}};
+  \node[dbox] (uci) at (0,-4.2) {UCI Online Retail\sub{541,909 order lines}};
+  \node[box] (match) at (4,-4.2) {Auto matching\sub{top 452 CSV products\\ to shop products (1-1)}};
+  \node[gbox] (hist) at (8,-4.2) {OrderHistory\sub{CSV orders}};
+  \node[gbox] (orders) at (12,-4.2) {Shopify orders\sub{300 orders, 274 customers,\\ tag csv-demo}};
+  \draw[arr] (fpi.east) -- (cat);
+  \draw[arr] (tst.east) -- (cat);
+  \draw[arr] (cat) -- (shop);
+  \draw[arr] (uci) -- (match);
+  \draw[arr] (match) -- (hist);
+  \draw[arr] (hist) -- node[lbl, above=2pt]{push script} (orders);
+  \draw[darr] (shop.south) -- node[lbl, right=3pt]{product keys} (shop.south |- 0,-2.6) -| (match.north);
+\end{tikzpicture}
+\end{adjustbox}}
+
+\deftikzfig{3-csv-import.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[actor] (m) at (0,0) {Merchant};
+  \node[box] (up) at (2.9,0) {Upload CSV file};
+  \node[box] (prev) at (6.3,0) {Detect delimiter,\\ preview 10 rows};
+  \node[box] (role) at (9.7,0) {Guess column roles\sub{EN / VI / Shopify headers}};
+  \node[box] (conf) at (13.1,0) {Merchant confirms\sub{replace or append}};
+  \node[gbox] (stream) at (13.1,-2.6) {Server streams file\sub{group lines, skip returns}};
+  \node[dbox] (save) at (9.7,-2.6) {OrderHistory,\\ CsvProduct};
+  \node[box] (matchp) at (6.3,-2.6) {Matching page\sub{CSV product to shop product}};
+  \node[dbox] (map) at (2.9,-2.6) {shopProductKey\sub{unique, one-to-one}};
+  \node[gbox, text width=2.0cm] (train) at (-0.3,-2.6) {Training uses matched products};
+  \draw[arr] (m) -- (up);
+  \draw[arr] (up) -- (prev);
+  \draw[arr] (prev) -- (role);
+  \draw[arr] (role) -- (conf);
+  \draw[arr] (conf) -- (stream);
+  \draw[arr] (stream) -- (save);
+  \draw[arr] (save) -- (matchp);
+  \draw[arr] (matchp) -- (map);
+  \draw[arr] (map) -- (train);
+\end{tikzpicture}
+\end{adjustbox}}
+
+\deftikzfig{4-training.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[actor] (t) at (0,0.8) {Train\\button};
+  \node[actor, fill=gray!15] (s) at (0,-0.9) {Weekly/\\monthly};
+  \node[box] (sync) at (3.1,0) {Sync Shopify orders};
+  \node[box] (load) at (6.6,0) {Load orders\sub{date window, skip CSV\\ duplicates, map codes}};
+  \node[box] (keys) at (10.1,0) {SKU to product key\sub{sizes count as one}};
+  \node[gbox] (py) at (13.6,0) {Python worker\sub{chosen strategy}};
+  \node[gbox] (js) at (13.6,-2.8) {JS Apriori\sub{fallback}};
+  \node[box] (cap) at (10.1,-2.8) {Top 50,000 rules\sub{keep merchant rules\\ and edits}};
+  \node[dbox] (db) at (6.6,-2.8) {RecommendationRule\sub{one transaction}};
+  \node[box] (disc) at (3.1,-2.8) {Sync discount config,\\ save summary};
+  \draw[arr] (t) -- (sync);
+  \draw[arr] (s) -- (sync);
+  \draw[arr] (sync) -- (load);
+  \draw[arr] (load) -- (keys);
+  \draw[arr] (keys) -- (py);
+  \draw[darr] (py) -- node[lbl, right=2pt]{on error} (js);
+  \draw[arr] (py.south west) -- node[lbl, above, sloped]{rules JSON} (cap.north east);
+  \draw[arr] (js) -- (cap);
+  \draw[arr] (cap) -- (db);
+  \draw[arr] (db) -- (disc);
+\end{tikzpicture}
+\end{adjustbox}}
+
+\deftikzfig{5-recommendation.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[actor] (sh) at (0,0) {Shopper\\cart};
+  \node[box] (cache) at (3.1,0) {Show cached list\sub{sessionStorage}};
+  \node[box] (req) at (6.6,0) {Request suggestions\sub{App Proxy}};
+  \node[gbox] (ab) at (10.1,0) {Verify signature,\\ assign A/B group};
+  \node[box] (comb) at (13.6,0) {1. Combined rules\sub{A + B to C, bonus}};
+  \node[box] (item) at (13.6,-2.6) {2. Per-item rules\sub{quota 5 / 3 / 2 / 1}};
+  \node[box] (fb) at (10.1,-2.6) {3. Fallbacks\sub{category, recent,\\ best sellers}};
+  \node[box] (rank) at (6.6,-2.6) {Rank by priority\sub{drop cart items, dedupe}};
+  \node[box] (keep) at (3.1,-2.6) {Keep 1--2 earlier suggestions};
+  \node[gbox, text width=2.0cm] (show) at (-0.3,-2.6) {Render cards, Add to cart};
+  \draw[arr] (sh) -- (cache);
+  \draw[arr] (cache) -- (req);
+  \draw[arr] (req) -- (ab);
+  \draw[arr] (ab) -- (comb);
+  \draw[arr] (comb) -- (item);
+  \draw[arr] (item) -- (fb);
+  \draw[arr] (fb) -- (rank);
+  \draw[arr] (rank) -- (keep);
+  \draw[arr] (keep) -- (show);
+\end{tikzpicture}
+\end{adjustbox}}
+
+\deftikzfig{6-offline-evaluation.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[dbox] (all) at (0,0) {20,728 orders\sub{sorted by date}};
+  \node[gbox] (tr) at (3.5,1.0) {Train: oldest 80\%\sub{16,431 orders}};
+  \node[box] (te) at (3.5,-1.0) {Test: newest 20\%\sub{4,108 orders}};
+  \node[gbox] (models) at (7,1.0) {Fit 6 models\sub{Popularity, Apriori,\\ FP-Growth, kNN, DEC, Hybrid}};
+  \node[box] (smp) at (7,-1.0) {Sample 1,000\\ test orders};
+  \node[box] (split) at (10.5,-1.0) {Half = cart (max 5),\\ rest = hidden items};
+  \node[box] (top) at (10.5,1.0) {Top-10 list\\ per model};
+  \node[box] (met) at (14,1.0) {HitRate, Precision,\\ Recall, NDCG, MRR};
+  \node[gray box] (seed) at (14,-1.0) {Repeat with 3 seeds,\\ mean $\pm$ std};
+  \draw[arr] (all.east) -- (tr.west);
+  \draw[arr] (all.east) -- (te.west);
+  \draw[arr] (tr) -- (models);
+  \draw[arr] (models) -- (top);
+  \draw[arr] (te) -- (smp);
+  \draw[arr] (smp) -- (split);
+  \draw[arr] (split) -- (top);
+  \draw[arr] (top) -- (met);
+  \draw[arr] (met) -- (seed);
+\end{tikzpicture}
+\end{adjustbox}}
+
+\deftikzfig{7-measurement.png}{%
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}
+  \node[actor] (v) at (0,0) {Visitor};
+  \node[box] (grp) at (3.1,0) {Assign group\sub{hash of visitor id:\\ AI or control}};
+  \node[box] (wid) at (6.6,0) {Widget events\sub{impression, click, add}};
+  \node[gbox] (ev) at (10.1,0) {Event endpoint\sub{validate, recompute group}};
+  \node[dbox] (db) at (10.1,-2.6) {RecommendationEvent\sub{table}};
+  \node[box] (paid) at (6.6,-2.6) {orders/paid webhook\sub{attribution}};
+  \node[gray box] (replay) at (13.6,-2.6) {Replay simulation\sub{held-out orders,\\ simulated = true}};
+  \node[gbox] (ins) at (10.1,-5.0) {Insights page\sub{rates, revenue,\\ z-test, 95\% CI}};
+  \draw[arr] (v) -- (grp);
+  \draw[arr] (grp) -- (wid);
+  \draw[arr] (wid) -- (ev);
+  \draw[arr] (ev) -- (db);
+  \draw[arr] (paid) -- node[lbl, above=2pt]{purchase} (db);
+  \draw[arr] (replay) -- (db);
+  \draw[arr] (db) -- (ins);
+\end{tikzpicture}
+\end{adjustbox}}
