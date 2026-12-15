@@ -39,3 +39,11 @@ redirect_urls = [ "https://smartcart-rcm.onrender.com/api/auth" ]
 url = "https://smartcart-rcm.onrender.com/apps/ai"
 subpath = "ai"
 prefix = "apps"
+
+# Required by Shopify since Dec 2026 for apps that run on the online store.
+# The widget only calls the store's own domain (/apps/ai via the app proxy, /cart/*.js)
+# and loads its JS/CSS from the theme extension assets (served by Shopify), so no
+# external origins are needed. Empty lists still count as a declaration.
+[network_access]
+allowed_sources = []
+allowed_navigation_hosts = []

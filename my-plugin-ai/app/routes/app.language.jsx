@@ -1,4 +1,4 @@
-// Saves the admin UI language (POST language=auto|en|vi). The layout loader re-runs after
+// Saves the admin UI language (POST language=en|vi). The layout loader re-runs after
 // the action, so every page switches language at once.
 
 import { authenticate } from "../shopify.server";

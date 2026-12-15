@@ -8,8 +8,8 @@
 import { createContext, useCallback, useContext } from "react";
 
 export const LANGUAGES = ["en", "vi"];
+// Each language is named in its own language, so the switch reads the same in either UI.
 export const LANGUAGE_OPTIONS = [
-  { value: "auto", label: "Auto (Shopify admin language) / Tự động" },
   { value: "en", label: "English" },
   { value: "vi", label: "Tiếng Việt" },
 ];
@@ -43,10 +43,9 @@ export function translate(lang, dict, text, vars) {
   return fill(out, vars);
 }
 
-// "auto" follows the Shopify admin language; anything not Vietnamese is English.
-export function resolveLanguage(setting, adminLocale) {
-  if (LANGUAGES.includes(setting)) return setting;
-  return String(adminLocale ?? "").toLowerCase().startsWith("vi") ? "vi" : "en";
+// English unless the merchant picked Vietnamese (older "auto" settings also mean English).
+export function resolveLanguage(setting) {
+  return LANGUAGES.includes(setting) ? setting : "en";
 }
 
 export const useLanguage = () => useContext(LanguageContext);

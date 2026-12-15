@@ -14,9 +14,8 @@ import {
   BlockStack,
   InlineStack,
   Badge,
-  Select,
-  Box,
 } from "@shopify/polaris";
+import { LanguageIcon } from "@shopify/polaris-icons";
 import "../styles.css";
 import { LANGUAGE_OPTIONS, useT } from "../i18n";
 
@@ -52,7 +51,6 @@ const VI = {
   "Unexpected response (not JSON). Please reload and try again.": "Phản hồi không hợp lệ. Hãy tải lại trang và thử lại.",
   "Request failed ({status})": "Yêu cầu thất bại ({status})",
   "Unknown error": "Lỗi không xác định",
-  "Admin language for this app": "Ngôn ngữ giao diện của app",
 };
 
 export const loader = async ({ request }) => {
@@ -79,7 +77,22 @@ export default function TrainAIPage() {
   const t = useT(VI);
   const layout = useRouteLoaderData("routes/app");
   const languageFetcher = useFetcher();
-  const languageSetting = languageFetcher.formData?.get("language") ?? layout?.languageSetting ?? "auto";
+  const languageSetting = languageFetcher.formData?.get("language") ?? layout?.languageSetting ?? "en";
+  const languageLabel = LANGUAGE_OPTIONS.find((option) => option.value === languageSetting)?.label ?? "English";
+  // Small menu in the page header (top right): shows the current language, the other one on click.
+  const languageMenu = {
+    title: languageLabel,
+    icon: LanguageIcon,
+    actions: LANGUAGE_OPTIONS.map((option) => ({
+      content: option.label,
+      active: option.value === languageSetting,
+      onAction: () => {
+        if (option.value !== languageSetting) {
+          languageFetcher.submit({ language: option.value }, { method: "post", action: "/app/language" });
+        }
+      },
+    })),
+  };
   const [trainResult, setTrainResult] = useState(null);
   const [trainLoading, setTrainLoading] = useState(false);
 
@@ -145,7 +158,7 @@ export default function TrainAIPage() {
   };
 
   return (
-    <Page title={t("AI Product Recommendations")}>
+    <Page title={t("AI Product Recommendations")} actionGroups={[languageMenu]}>
       <BlockStack gap="400">
         <Card>
           <BlockStack gap="300">
@@ -204,19 +217,6 @@ export default function TrainAIPage() {
             </Card></div>
         )}
 
-        <Card>
-          <InlineStack gap="300" blockAlign="end">
-            <Box minWidth="260px">
-              <Select
-                label={`${t("Language")} / Language`}
-                helpText={t("Admin language for this app")}
-                options={LANGUAGE_OPTIONS}
-                value={languageSetting}
-                onChange={(language) => languageFetcher.submit({ language }, { method: "post", action: "/app/language" })}
-              />
-            </Box>
-          </InlineStack>
-        </Card>
       </BlockStack>
     </Page>
   );

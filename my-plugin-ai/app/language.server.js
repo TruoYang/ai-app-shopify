@@ -1,5 +1,5 @@
-// Admin UI language of a shop: the merchant's choice (ShopSettings.language), or with "auto"
-// the locale Shopify Admin passes to the embedded app (?locale=vi, saved as adminLocale).
+// Admin UI language of a shop: the merchant's choice (ShopSettings.language), English by
+// default. The Shopify Admin locale (?locale=vi) is still saved as adminLocale for reference.
 
 import prisma from "./db.server";
 import { resolveLanguage } from "./i18n";
@@ -18,12 +18,12 @@ export async function getShopLanguage(shop, localeParam = null) {
       create: { shop, adminLocale },
     });
   }
-  const setting = settings?.language ?? "auto";
-  return { setting, lang: resolveLanguage(setting, adminLocale) };
+  const lang = resolveLanguage(settings?.language);
+  return { setting: lang, lang };
 }
 
 export async function setShopLanguage(shop, language) {
-  const value = ["auto", "en", "vi"].includes(language) ? language : "auto";
+  const value = language === "vi" ? "vi" : "en";
   await prisma.shopSettings.upsert({
     where: { shop },
     update: { language: value },
