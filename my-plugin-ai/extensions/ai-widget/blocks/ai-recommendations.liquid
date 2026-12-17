@@ -49,8 +49,8 @@
 >
   <div class="smartcart-rcm__header">
     <div>
-      <h2 class="smartcart-rcm__heading">{{ heading | escape }}</h2>
-      <p class="smartcart-rcm__subtitle">{{ subtitle }}</p>
+      <h2 class="smartcart-rcm__heading">{{ heading | replace: "&#39;", "’" | escape }}</h2>
+      <p class="smartcart-rcm__subtitle">{{ subtitle | replace: "&#39;", "’" }}</p>
     </div>
     {%- if block.settings.show_size_switch -%}
       <div class="smartcart-rcm__sizes" role="group" aria-label="{{ 'widget.card_size' | t | escape }}">

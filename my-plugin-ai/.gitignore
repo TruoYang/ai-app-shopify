@@ -37,3 +37,4 @@ __pycache__/
 
 # H&M Kaggle data (large, non-commercial licence: do not commit)
 /data/hm/
+/backup/
